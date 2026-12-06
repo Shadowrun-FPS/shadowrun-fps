@@ -162,7 +162,7 @@ export default async function ComparePage({
     : emptyCompareQuery();
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 overflow-x-hidden px-3 pb-10 pt-4 sm:space-y-6 sm:px-6 sm:pt-8 lg:px-8">
+    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 px-3 pb-10 pt-4 sm:space-y-6 sm:px-6 sm:pt-8 lg:px-8">
       {structuredData().map((schema) => (
         <script key={schema["@type"]} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
       ))}

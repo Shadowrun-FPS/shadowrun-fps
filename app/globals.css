@@ -310,10 +310,14 @@
   pointer-events: none;
 }
 
-/* Add these rules to ensure no horizontal overflow */
 html,
 body {
   max-width: 100%;
+}
+
+/* Keep this on body only. Putting it on html as well makes both
+   scroll containers, which stops position:sticky from freezing. */
+body {
   overflow-x: hidden;
 }
 

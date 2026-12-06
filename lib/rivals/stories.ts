@@ -1,5 +1,5 @@
 import { ESTABLISHED_MIN, STREAK_BREAK_MIN, STREAK_MILESTONES } from "@/lib/rivals/config";
-import { resultFor } from "@/lib/rivals/pairs";
+import { possessiveName, resultFor } from "@/lib/rivals/pairs";
 import type { RivalEncounter, RivalSeries, RivalStoryEvent, SeriesRecord, SeriesStreak } from "@/types/rivals";
 
 const COUNT_WORDS = [
@@ -200,6 +200,7 @@ export function storyText(
   const viewerIsLow = series.playerIds[0] === viewerId;
   const opponentId = viewerIsLow ? series.playerIds[1] : series.playerIds[0];
   const opponent = nameFor(opponentId);
+  const viewer = nameFor(viewerId);
   const viewerWins = viewerIsLow ? event.winsLow : event.winsHigh;
   const opponentWins = viewerIsLow ? event.winsHigh : event.winsLow;
   const viewerBefore = viewerIsLow ? event.winsLowBefore : event.winsHighBefore;
@@ -216,7 +217,7 @@ export function storyText(
       return `Series tied at ${score(viewerWins, opponentWins)} in the recorded history.`;
     case "lead_taken":
       return aboutViewer
-        ? `You took a ${score(viewerWins, opponentWins)} lead after a tie in the recorded history.`
+        ? `${viewer} took a ${score(viewerWins, opponentWins)} lead after a tie in the recorded history.`
         : `${opponent} took a ${score(opponentWins, viewerWins)} lead after a tie in the recorded history.`;
     case "comeback_lead": {
       const trailViewer = viewerIsLow
@@ -238,8 +239,8 @@ export function storyText(
     case "streak_milestone": {
       const length = countWord(event.milestone ?? 3);
       return aboutViewer
-        ? `Your winning streak reached ${length} in the recorded history.`
-        : `${opponent}'s winning streak reached ${length} in the recorded history.`;
+        ? `${possessiveName(viewer)} winning streak reached ${length} in the recorded history.`
+        : `${possessiveName(opponent)} winning streak reached ${length} in the recorded history.`;
     }
     default:
       return "Recorded series update.";
@@ -249,19 +250,21 @@ export function storyText(
 export function nextEncounterStakes(
   record: SeriesRecord,
   streak: SeriesStreak,
+  viewerName: string,
 ): string[] {
   if (record.meetings <= 0) return [];
   const stakes: string[] = [];
+  const name = viewerName.trim() || "This player";
   if (record.losses === record.wins + 1) {
-    stakes.push("Win your next encounter to tie the series.");
+    stakes.push(`A win in the next encounter would tie the series for ${name}.`);
   } else if (record.wins === record.losses) {
-    stakes.push("Your next encounter decides who leads.");
+    stakes.push("The next encounter decides who leads.");
   } else if (record.wins === record.losses + 1) {
-    stakes.push("Defend your one-match series lead.");
+    stakes.push(`${name} holds a one-match series lead.`);
   }
   if (streak.kind === "loss" && streak.length >= STREAK_BREAK_MIN) {
     const length = countWord(streak.length);
-    stakes.push(`A win would end your ${length}-match losing streak.`);
+    stakes.push(`A win would end ${possessiveName(name)} ${length}-match losing streak.`);
   }
   return stakes;
 }

@@ -413,10 +413,11 @@ describe("stakes and performance", () => {
           lastFive: [],
         },
         { kind: "loss", length: 3 },
+        "Ada",
       ),
       [
-        "Win your next encounter to tie the series.",
-        "A win would end your three-match losing streak.",
+        "A win in the next encounter would tie the series for Ada.",
+        "A win would end Ada's three-match losing streak.",
       ],
     );
   });

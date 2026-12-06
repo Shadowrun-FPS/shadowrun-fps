@@ -9,6 +9,7 @@ export {
   mapRecords,
   parsePairParam,
   playerName,
+  possessiveName,
   resultFor,
   rivalIndexFromPayload,
   seriesRecord,

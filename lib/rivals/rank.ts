@@ -137,17 +137,17 @@ export function explainMainRival(record: SeriesRecord): string {
   const series = `${record.wins}–${record.losses}`;
   const close = plural(record.close, "close match", "close matches");
   if (record.wins === record.losses) {
-    return `You've faced each other ${times} in the last 30 days, split the series ${series}, and played ${close}.`;
+    return `They have faced each other ${times} in the last 30 days, split the series ${series}, and played ${close}.`;
   }
-  return `You've faced each other ${times} in the last 30 days. The series is ${series}, with ${close}.`;
+  return `They have faced each other ${times} in the last 30 days. The series is ${series}, with ${close}.`;
 }
 
 export function explainNemesis(record: SeriesRecord): string {
-  return `Your teams are ${record.wins}–${record.losses} across ${plural(record.meetings, "meeting")} in the last 30 days.`;
+  return `The series is ${record.wins}–${record.losses} across ${plural(record.meetings, "meeting")} in the last 30 days.`;
 }
 
 export function explainEmerging(record: SeriesRecord): string {
-  return `You've met ${plural(record.meetings, "time")} in the last 30 days, and the series is ${record.wins}–${record.losses}. This rivalry is still developing.`;
+  return `They have met ${plural(record.meetings, "time")} in the last 30 days, and the series is ${record.wins}–${record.losses}. This rivalry is still developing.`;
 }
 
 function toFeatured(
@@ -222,7 +222,7 @@ export function selectFeatured(index: RivalIndex, playerId: string): FeaturedSet
       : null,
     nemesisNote:
       !distinctNemesis && mainIsNemesis
-        ? "Your Main Rival is also your only Nemesis."
+        ? "Main Rival is also the only Nemesis."
         : null,
     emerging: distinctEmerging
       ? toFeatured(
@@ -240,7 +240,7 @@ export function selectFeatured(index: RivalIndex, playerId: string): FeaturedSet
           summary.opponentId === main?.opponentId ||
           summary.opponentId === distinctNemesis?.opponentId,
       )
-        ? "Your other featured rival is also the only emerging one."
+        ? "The other featured rival is also the only emerging one."
         : null,
   };
 }

@@ -380,3 +380,9 @@ export function daysBetween(earlierMs: number, laterMs: number): number {
 export function playerName(index: RivalIndex, playerId: string): string {
   return index.players.get(playerId)?.name ?? "Unknown";
 }
+
+/** Possessive form for a display name, e.g. Ada → Ada's, BumJamas → BumJamas'. */
+export function possessiveName(name: string): string {
+  const trimmed = name.trim() || "Player";
+  return /s$/iu.test(trimmed) ? `${trimmed}'` : `${trimmed}'s`;
+}

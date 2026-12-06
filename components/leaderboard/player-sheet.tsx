@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Flame, GitCompare } from "lucide-react";
 import Link from "next/link";
 
 import { EloChange } from "@/components/leaderboard/elo-change";
@@ -40,6 +40,8 @@ interface PlayerSheetProps {
   onOpenChange: (open: boolean) => void;
   /** Public standings rank. Hidden for players kept off the leaderboard. */
   showRank?: boolean;
+  /** Hide the Compare shortcut when the sheet is already on the compare page. */
+  showCompareLink?: boolean;
 }
 
 function StatCell({ label, value }: { label: string; value: string }) {
@@ -60,6 +62,7 @@ export const PlayerSheet = memo(function PlayerSheet({
   open,
   onOpenChange,
   showRank = true,
+  showCompareLink = true,
 }: PlayerSheetProps) {
   const allMatches = useMemo(
     () => (player ? getPlayerMatches(matches, player.id) : []),
@@ -154,27 +157,32 @@ export const PlayerSheet = memo(function PlayerSheet({
                       nameClassName="text-2xl font-semibold tracking-tight"
                     />
                   </SheetTitle>
-                  <div className="flex flex-wrap items-center gap-3">
-                    {showRank ? (
-                      <SheetDescription>Rank {player.rank}</SheetDescription>
-                    ) : (
-                      <SheetDescription className="sr-only">
-                        Career stats for a player who is not on the public leaderboard.
-                      </SheetDescription>
-                    )}
-                    <Link
-                      href={`/leaderboard/rivals?player=${player.id}`}
-                      className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-                    >
-                      Rivals
-                    </Link>
-                    <Link
-                      href={`/leaderboard/compare?players=${player.id}`}
-                      className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-                    >
-                      Compare
-                    </Link>
-                  </div>
+                  {showRank ? (
+                    <SheetDescription>Rank {player.rank}</SheetDescription>
+                  ) : (
+                    <SheetDescription className="sr-only">
+                      Career stats for a player who is not on the public leaderboard.
+                    </SheetDescription>
+                  )}
+                  <nav
+                    aria-label="More about this player"
+                    className={cn("grid gap-2", showCompareLink ? "grid-cols-2" : "grid-cols-1")}
+                  >
+                    <Button asChild variant="outline" size="sm" className="h-11 sm:h-9">
+                      <Link href={`/leaderboard/rivals?player=${player.id}`}>
+                        <Flame size={16} aria-hidden="true" />
+                        Rivals
+                      </Link>
+                    </Button>
+                    {showCompareLink ? (
+                      <Button asChild variant="outline" size="sm" className="h-11 sm:h-9">
+                        <Link href={`/leaderboard/compare?players=${player.id}`}>
+                          <GitCompare size={16} aria-hidden="true" />
+                          Compare
+                        </Link>
+                      </Button>
+                    ) : null}
+                  </nav>
                 </>
               )}
             </SheetHeader>

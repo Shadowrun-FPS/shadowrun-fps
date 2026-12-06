@@ -1,7 +1,14 @@
+"use client";
+
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import Link from "next/link";
+
+import { LocalDateTime } from "@/components/local-date-time";
 import { COMPARE_BAR_CLASS, COMPARE_INK_CLASS } from "@/lib/compare/config";
+import { compactDisplayName } from "@/lib/compare/names";
 import { formatMatchAxisLabel, formatMatchSpan, matchDayKey } from "@/lib/match-date";
 import { cn } from "@/lib/utils";
-import type { CompareEvidence, CompareScope, PlayerSample } from "@/types/compare";
+import type { CompareEvidence, CompareOutcome, CompareScope, PlayerSample } from "@/types/compare";
 
 const RECENT_LIMIT = 12;
 const WIDTH = 640;
@@ -11,9 +18,23 @@ const PAD_RIGHT = 16;
 const PAD_TOP = 16;
 const PAD_BOTTOM = 28;
 
+const OUTCOME_LABEL: Record<CompareOutcome, string> = {
+  win: "Win",
+  loss: "Loss",
+  unresolved: "Unresolved",
+};
+
 interface PlotPoint {
   ms: number;
   value: number | null;
+  matchId: string;
+  finishedAt: string;
+  map: string;
+  mode: string;
+  outcome: CompareOutcome;
+  scoreLabel: string;
+  kills: number | null;
+  rounds: number | null;
 }
 
 interface Series {
@@ -22,10 +43,26 @@ interface Series {
   points: PlotPoint[];
 }
 
+interface ActivePoint {
+  seriesIndex: number;
+  pointIndex: number;
+}
+
 function pointFrom(item: CompareEvidence, value: number | null): PlotPoint | null {
   const ms = Date.parse(item.finishedAt);
   if (!Number.isFinite(ms)) return null;
-  return { ms, value };
+  return {
+    ms,
+    value,
+    matchId: item.matchId,
+    finishedAt: item.finishedAt,
+    map: item.map,
+    mode: item.mode,
+    outcome: item.outcome,
+    scoreLabel: item.scoreLabel,
+    kills: item.kills,
+    rounds: item.rounds,
+  };
 }
 
 function seriesFor(players: PlayerSample[], names: ReadonlyMap<string, string>, scope: CompareScope): Series[] {
@@ -36,7 +73,8 @@ function seriesFor(players: PlayerSample[], names: ReadonlyMap<string, string>, 
       name: names.get(sample.playerId) ?? "Player",
       points: matches.flatMap((match) => {
         const seat = sample.evidence.find((item) => item.matchId === match.matchId);
-        const point = pointFrom(match, seat?.killsPerRound ?? null);
+        const source = seat ?? { ...match, kills: null, rounds: null, killsPerRound: null };
+        const point = pointFrom(source, seat?.killsPerRound ?? null);
         return point ? [point] : [];
       }),
     }));
@@ -130,6 +168,24 @@ function sharedAxisLabels(points: PlotPoint[]): Array<{ index: number; label: st
   return labels;
 }
 
+function valuedKeys(series: Series[]): ActivePoint[] {
+  return series.flatMap((item, seriesIndex) =>
+    item.points.flatMap((point, pointIndex) => (point.value != null ? [{ seriesIndex, pointIndex }] : [])),
+  );
+}
+
+function samePoint(left: ActivePoint | null, right: ActivePoint): boolean {
+  return left?.seriesIndex === right.seriesIndex && left.pointIndex === right.pointIndex;
+}
+
+function pointSummary(seriesName: string, point: PlotPoint): string {
+  if (point.value == null) return `${seriesName}: no per-round kills`;
+  const kpr = `${point.value.toFixed(1)} kills per round`;
+  const counts =
+    point.kills != null && point.rounds != null ? `, ${point.kills} kills over ${point.rounds} rounds` : "";
+  return `${seriesName}: ${kpr}${counts} on ${point.map}`;
+}
+
 export function RecentForm({
   players,
   names,
@@ -139,8 +195,87 @@ export function RecentForm({
   names: ReadonlyMap<string, string>;
   scope: CompareScope;
 }) {
-  const series = seriesFor(players, names, scope);
+  const series = useMemo(() => seriesFor(players, names, scope), [names, players, scope]);
   const plotted = series.some((item) => item.points.some((point) => point.value != null));
+  const keys = useMemo(() => valuedKeys(series), [series]);
+  const [active, setActive] = useState<ActivePoint | null>(null);
+  const [pinned, setPinned] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const tooltipId = useId();
+
+  useEffect(() => {
+    setActive(null);
+    setPinned(false);
+  }, [players, scope]);
+
+  useEffect(() => {
+    if (!pinned) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (rootRef.current?.contains(event.target as Node)) return;
+      setPinned(false);
+      setActive(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [pinned]);
+
+  const activate = useCallback((next: ActivePoint) => {
+    setActive(next);
+  }, []);
+
+  const hover = useCallback(
+    (next: ActivePoint) => {
+      if (!pinned) setActive(next);
+    },
+    [pinned],
+  );
+
+  const leave = useCallback(() => {
+    if (!pinned) setActive(null);
+  }, [pinned]);
+
+  const togglePin = useCallback((next: ActivePoint) => {
+    setActive((current) => {
+      if (samePoint(current, next) && pinned) {
+        setPinned(false);
+        return null;
+      }
+      setPinned(true);
+      return next;
+    });
+  }, [pinned]);
+
+  const onChartKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      if (keys.length === 0) return;
+      if (event.key === "Escape") {
+        setPinned(false);
+        setActive(null);
+        return;
+      }
+      const currentIndex = active
+        ? keys.findIndex((item) => samePoint(item, active))
+        : -1;
+      if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+        event.preventDefault();
+        const next = keys[(currentIndex + 1) % keys.length];
+        if (next) {
+          setPinned(true);
+          setActive(next);
+        }
+      }
+      if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const next = keys[(currentIndex - 1 + keys.length) % keys.length];
+        if (next) {
+          setPinned(true);
+          setActive(next);
+        }
+      }
+    },
+    [active, keys],
+  );
+
   if (!plotted) return null;
   const max = axisMax(series);
   const step = max <= 3 ? 0.5 : 1;
@@ -149,8 +284,32 @@ export function RecentForm({
   const sharedLabels = scope === "shared" ? sharedAxisLabels(series[0]?.points ?? []) : [];
   const caption =
     scope === "shared"
-      ? "Each point is a match everyone selected played, evenly spaced from the oldest to the newest."
-      : "Each line is that player's own matches, evenly spaced. The left end is their oldest match in this sample, and the right end is their newest.";
+      ? "Each point is a match everyone selected played, evenly spaced from the oldest to the newest. Tap or hover a point for that match’s kills per round."
+      : "Each line is that player's own matches, evenly spaced. The left end is their oldest match in this sample, and the right end is their newest. Tap or hover a point for that match’s kills per round.";
+  const activeSeries = active ? series[active.seriesIndex] : null;
+  const activePoint = activeSeries?.points[active?.pointIndex ?? -1];
+  const activeValue = activePoint?.value ?? null;
+  const tooltip =
+    activeSeries && activePoint && activeValue != null && active
+      ? {
+          x: xAt(active.pointIndex, activeSeries.points.length),
+          y: yFor(activeValue, max),
+          series: activeSeries,
+          seriesIndex: active.seriesIndex,
+          point: activePoint,
+          value: activeValue,
+        }
+      : null;
+  const flipX = tooltip ? tooltip.x / WIDTH > 0.62 : false;
+  const flipY = tooltip ? tooltip.y / HEIGHT < 0.38 : false;
+  const summary = series
+    .map((item) => {
+      const values = item.points.filter((point): point is PlotPoint & { value: number } => point.value != null);
+      return values.length > 0
+        ? `${item.name}: ${values.map((point) => `${formatMatchAxisLabel(point.ms, false, false)} ${point.value.toFixed(1)}`).join(", ")}`
+        : `${item.name}: no per-round kills`;
+    })
+    .join(". ");
 
   return (
     <section className="space-y-3">
@@ -158,7 +317,7 @@ export function RecentForm({
         <h2 className="text-lg font-semibold tracking-tight">Kills per round</h2>
         <p className="text-sm text-muted-foreground">{caption}</p>
       </div>
-      <div className="rounded-xl border border-border/60 bg-card p-3">
+      <div ref={rootRef} className="rounded-xl border border-border/60 bg-card p-3">
         <ul className="flex flex-wrap gap-x-4 gap-y-2">
           {series.map((item, index) => {
             const range = rangeLabel(item.points);
@@ -166,91 +325,156 @@ export function RecentForm({
               <li key={item.playerId} className="flex min-w-0 items-baseline gap-2 text-sm">
                 <span className={cn("h-0.5 w-4 shrink-0 self-center rounded-full", COMPARE_BAR_CLASS[index])} aria-hidden="true" />
                 <span className="truncate font-medium" title={item.name}>
-                  {item.name}
+                  {compactDisplayName(item.name, 18)}
                 </span>
                 {range ? <span className="truncate text-muted-foreground">{range}</span> : null}
               </li>
             );
           })}
         </ul>
-        <svg
-          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-          className="mt-2 h-56 w-full"
-          role="img"
-          aria-label={series
-            .map((item) => {
-              const values = item.points.filter((point): point is PlotPoint & { value: number } => point.value != null);
-              return values.length > 0
-                ? `${item.name}: ${values.map((point) => `${formatMatchAxisLabel(point.ms, false, false)} ${point.value.toFixed(1)}`).join(", ")}`
-                : `${item.name}: no per-round kills`;
-            })
-            .join(". ")}
+        <div
+          className="relative mt-2 outline-none"
+          tabIndex={0}
+          role="group"
+          aria-label={summary}
+          aria-describedby={tooltip ? tooltipId : undefined}
+          onKeyDown={onChartKeyDown}
+          onPointerLeave={leave}
         >
-          {ticks.map((tick) => {
-            const y = PAD_TOP + (1 - tick / max) * plotHeight;
-            return (
-              <g key={tick}>
-                <line x1={PAD_LEFT} x2={WIDTH - PAD_RIGHT} y1={y} y2={y} stroke="hsl(var(--border))" strokeWidth="1" />
-                <text x={PAD_LEFT - 8} y={y + 4} textAnchor="end" className="fill-muted-foreground text-[11px]">
-                  {tickLabel(tick)}
-                </text>
-              </g>
-            );
-          })}
-          {scope === "shared"
-            ? sharedLabels.map((tick, index) => {
-                const count = series[0]?.points.length ?? 1;
-                const anchor = index === 0 ? "start" : index === sharedLabels.length - 1 ? "end" : "middle";
-                return (
-                  <text
-                    key={`${tick.index}-${tick.label}`}
-                    x={xAt(tick.index, count)}
-                    y={HEIGHT - 8}
-                    textAnchor={anchor}
-                    className="fill-muted-foreground text-[11px]"
-                  >
-                    {tick.label}
+          <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-56 w-full overflow-visible" aria-hidden="true">
+            {ticks.map((tick) => {
+              const y = PAD_TOP + (1 - tick / max) * plotHeight;
+              return (
+                <g key={tick}>
+                  <line x1={PAD_LEFT} x2={WIDTH - PAD_RIGHT} y1={y} y2={y} stroke="hsl(var(--border))" strokeWidth="1" />
+                  <text x={PAD_LEFT - 8} y={y + 4} textAnchor="end" className="fill-muted-foreground text-[11px]">
+                    {tickLabel(tick)}
                   </text>
-                );
-              })
-            : (
-              <>
-                <text x={PAD_LEFT} y={HEIGHT - 8} className="fill-muted-foreground text-[11px]">
-                  Oldest match
-                </text>
-                <text x={WIDTH - PAD_RIGHT} y={HEIGHT - 8} textAnchor="end" className="fill-muted-foreground text-[11px]">
-                  Newest match
-                </text>
-              </>
-            )}
-          {series.map((item, index) => (
-            <g key={item.playerId} className={COMPARE_INK_CLASS[index]}>
-              {segments(item.points, max).map((points) => (
-                <polyline
-                  key={points}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                  points={points}
-                />
-              ))}
-              {item.points.map((point, pointIndex) => {
-                if (point.value == null) return null;
-                return (
-                  <circle
-                    key={`${item.playerId}-${pointIndex}`}
-                    cx={xAt(pointIndex, item.points.length).toFixed(1)}
-                    cy={yFor(point.value, max).toFixed(1)}
-                    r="3.5"
-                    fill="currentColor"
+                </g>
+              );
+            })}
+            {scope === "shared"
+              ? sharedLabels.map((tick, index) => {
+                  const count = series[0]?.points.length ?? 1;
+                  const anchor = index === 0 ? "start" : index === sharedLabels.length - 1 ? "end" : "middle";
+                  return (
+                    <text
+                      key={`${tick.index}-${tick.label}`}
+                      x={xAt(tick.index, count)}
+                      y={HEIGHT - 8}
+                      textAnchor={anchor}
+                      className="fill-muted-foreground text-[11px] pointer-events-none"
+                    >
+                      {tick.label}
+                    </text>
+                  );
+                })
+              : (
+                <>
+                  <text x={PAD_LEFT} y={HEIGHT - 8} className="fill-muted-foreground text-[11px] pointer-events-none">
+                    Oldest match
+                  </text>
+                  <text x={WIDTH - PAD_RIGHT} y={HEIGHT - 8} textAnchor="end" className="fill-muted-foreground text-[11px] pointer-events-none">
+                    Newest match
+                  </text>
+                </>
+              )}
+            {series.map((item, index) => (
+              <g key={item.playerId} className={COMPARE_INK_CLASS[index]}>
+                {segments(item.points, max).map((points) => (
+                  <polyline
+                    key={points}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                    points={points}
+                    className="pointer-events-none"
                   />
-                );
-              })}
-            </g>
-          ))}
-        </svg>
+                ))}
+                {item.points.map((point, pointIndex) => {
+                  if (point.value == null) return null;
+                  const isActive = samePoint(active, { seriesIndex: index, pointIndex });
+                  const cx = xAt(pointIndex, item.points.length);
+                  const cy = yFor(point.value, max);
+                  return (
+                    <g key={`${item.playerId}-${pointIndex}`}>
+                      {isActive ? (
+                        <circle cx={cx} cy={cy} r="9" fill="currentColor" fillOpacity="0.18" className="pointer-events-none" />
+                      ) : null}
+                      <circle cx={cx.toFixed(1)} cy={cy.toFixed(1)} r={isActive ? 5.5 : 3.5} fill="currentColor" className="pointer-events-none" />
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r="14"
+                        fill="transparent"
+                        className="cursor-pointer"
+                        onPointerEnter={() => hover({ seriesIndex: index, pointIndex })}
+                        onFocus={() => activate({ seriesIndex: index, pointIndex })}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          togglePin({ seriesIndex: index, pointIndex });
+                        }}
+                      />
+                    </g>
+                  );
+                })}
+              </g>
+            ))}
+          </svg>
+          {tooltip ? (
+            <div
+              id={tooltipId}
+              role="status"
+              className={cn(
+                "absolute z-10 w-max max-w-[13.5rem] rounded-md border border-border bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-md",
+                pinned ? "pointer-events-auto" : "pointer-events-none",
+              )}
+              style={{
+                left: `${(tooltip.x / WIDTH) * 100}%`,
+                top: `${(tooltip.y / HEIGHT) * 100}%`,
+                transform: `translate(${flipX ? "-100%" : "0"}, ${flipY ? "10px" : "calc(-100% - 10px)"})`,
+              }}
+            >
+              <p className="flex items-center gap-1.5 font-semibold">
+                <span
+                  className={cn(
+                    "h-2 w-2 shrink-0 rounded-full",
+                    COMPARE_BAR_CLASS[tooltip.seriesIndex] ?? COMPARE_BAR_CLASS[0],
+                  )}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 truncate" title={tooltip.series.name}>
+                  {compactDisplayName(tooltip.series.name, 18)}
+                </span>
+              </p>
+              <p className="tabular-nums">{tooltip.value.toFixed(1)} kills / round</p>
+              {tooltip.point.kills != null && tooltip.point.rounds != null ? (
+                <p className="tabular-nums text-muted-foreground">
+                  {tooltip.point.kills} kills · {tooltip.point.rounds} rounds
+                </p>
+              ) : null}
+              <p className="text-muted-foreground">
+                {tooltip.point.map} · {tooltip.point.mode}
+              </p>
+              <p className="text-muted-foreground">
+                {OUTCOME_LABEL[tooltip.point.outcome]} {tooltip.point.scoreLabel}
+              </p>
+              <p className="text-muted-foreground">
+                <LocalDateTime iso={tooltip.point.finishedAt} />
+              </p>
+              {pinned ? (
+                <Link
+                  href={`/matches?match=${tooltip.point.matchId}`}
+                  className="mt-1 inline-block font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  View match
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
     </section>
   );

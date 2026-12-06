@@ -20,6 +20,10 @@ export interface CompareEvidence {
   outcome: CompareOutcome;
   scoreLabel: string;
   statsRecorded: boolean;
+  /** Raw kills in that match. Null when no stat line. */
+  kills: number | null;
+  /** Match round count used for KPR. Null when the score total is missing. */
+  rounds: number | null;
   /** Kills divided by that match's score total. Null when either number is missing. */
   killsPerRound: number | null;
 }
@@ -80,6 +84,8 @@ export type MetricGroup = "overview" | "combat" | "support" | "details";
 export interface MetricCell {
   playerId: string;
   text: string;
+  /** Secondary line under the value, such as a W–L record. */
+  detail: string | null;
   accessibleText: string;
   /** Positive infinity stands for a K/D with kills and no deaths. */
   plot: number | null;

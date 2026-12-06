@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatMatchDateTime } from "@/lib/match-date";
 import { rivalryHref } from "@/lib/rivals/links";
-import { formatSeriesScore, playerName } from "@/lib/rivals/pairs";
+import { formatSeriesScore, playerName, possessiveName } from "@/lib/rivals/pairs";
 import { tableBadge } from "@/lib/rivals/rank";
 import { cn } from "@/lib/utils";
 import type { FeaturedSet, OpponentSummary, RivalIndex, SeriesStreak } from "@/types/rivals";
@@ -132,7 +132,7 @@ export function OpponentList({
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Opponents</h2>
           <p className="text-sm text-muted-foreground">
-            Your record is wins–losses from {playerName(index, viewerId)}&apos;s side.
+            Record is wins–losses from {possessiveName(playerName(index, viewerId))} side.
           </p>
         </div>
         <div className="flex flex-wrap gap-1">
@@ -140,7 +140,7 @@ export function OpponentList({
             [
               ["meetings", "Meetings"],
               ["recent", "Latest"],
-              ["record", "Your record"],
+              ["record", "Record"],
             ] as const
           ).map(([key, label]) => (
             <Button
@@ -197,7 +197,7 @@ export function OpponentList({
             <tr className="border-b border-border/60 text-left text-xs uppercase tracking-wider text-muted-foreground">
               <th className="px-2 py-2 font-medium">Opponent</th>
               <th className="px-2 py-2 font-medium">Meetings</th>
-              <th className="px-2 py-2 font-medium">Your record</th>
+              <th className="px-2 py-2 font-medium">Record</th>
               <th className="px-2 py-2 font-medium">Streak</th>
               <th className="px-2 py-2 font-medium">Latest</th>
               <th className="px-2 py-2 font-medium">Relationship</th>

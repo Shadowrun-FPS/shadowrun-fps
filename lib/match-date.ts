@@ -86,6 +86,41 @@ function cleanAxisLabel(value: string): string {
   return value.replace(/[\u202f\u00a0]/g, " ");
 }
 
+/** Visitor locale, compact enough for a narrow table column. */
+export function formatLocalWhen(isoTimestamp: string, style: "compact" | "full"): string {
+  const date = new Date(isoTimestamp);
+  const options: Intl.DateTimeFormatOptions =
+    style === "compact"
+      ? { month: "numeric", day: "numeric", year: "2-digit", hour: "numeric", minute: "2-digit" }
+      : { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" };
+  return cleanAxisLabel(new Intl.DateTimeFormat(undefined, options).format(date));
+}
+
+/** Short timezone label for the visitor, e.g. "PST". */
+export function localTimeZoneName(at = new Date()): string {
+  const part = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
+    .formatToParts(at)
+    .find((item) => item.type === "timeZoneName");
+  return part?.value ?? "local";
+}
+
+/** Locale date order as MM/DD/YYYY, DD/MM/YYYY, or YYYY/MM/DD. */
+export function localNumericDatePattern(): string {
+  const parts = new Intl.DateTimeFormat(undefined, {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(2026, 11, 31));
+  const tokens: string[] = [];
+  for (const part of parts) {
+    if (part.type === "year") tokens.push("YYYY");
+    else if (part.type === "month") tokens.push("MM");
+    else if (part.type === "day") tokens.push("DD");
+  }
+  if (tokens.length !== 3) return "YYYY/MM/DD";
+  return tokens.join("/");
+}
+
 /** Calendar day in the match timezone, suitable for comparing two timestamps. */
 export function matchDayKey(timestampMs: number): string {
   return axisDayKeyFormatter.format(timestampMs);

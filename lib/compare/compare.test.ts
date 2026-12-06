@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { compactDisplayName } from "@/lib/compare/names";
 import { buildInsights, buildMetricRows, statCoverageNote } from "@/lib/compare/present";
 import { compareHref, parseCompareSearch } from "@/lib/compare/query";
 import { buildComparison } from "@/lib/compare/sample";
@@ -86,6 +87,18 @@ function query(partial: Partial<CompareQuery> & Pick<CompareQuery, "playerIds">)
     ...partial,
   };
 }
+
+describe("compare display names", () => {
+  it("truncates labels that exceed the max length", () => {
+    assert.equal(compactDisplayName("Ada"), "Ada");
+    assert.equal(compactDisplayName("  Two   Words  "), "Two Words");
+    assert.equal(compactDisplayName("abcdefghijklmnop"), "abcdefghijklmnop");
+    assert.equal(compactDisplayName("abcdefghijklmnopq"), "abcdefghijklmno…");
+    assert.equal(compactDisplayName("abcdefghijklmnopqrstuvwxyz", 10), "abcdefghi…");
+    assert.equal(compactDisplayName("one two three four five six seven eight", 18), "one two three fou…");
+    assert.equal(compactDisplayName("   "), "Player");
+  });
+});
 
 describe("compare selection and url", () => {
   it("keeps four ids in order and drops duplicates and extras", () => {
@@ -229,6 +242,9 @@ describe("compare aggregation", () => {
     assert.equal(accuracy?.cells[1]?.text, "50%");
     const kills = rows.find((row) => row.id === "killsPerRound");
     assert.equal(kills?.cells[0]?.text, (10 / 11).toFixed(1));
+    const winRate = rows.find((row) => row.id === "winRate");
+    assert.equal(winRate?.cells[0]?.text, "100%");
+    assert.equal(winRate?.cells[0]?.detail, "2–0");
   });
 
   it("averages damage share per recorded match and keeps missing stat lines out of kills per match", () => {
@@ -243,6 +259,8 @@ describe("compare aggregation", () => {
     assert.equal(rows.find((row) => row.id === "killsPerMatch")?.cells[0]?.text, "127.0");
     const recorded = model.players[0]?.evidence.find((item) => item.statsRecorded);
     assert.equal(recorded?.killsPerRound, 127 / 11);
+    assert.equal(recorded?.kills, 127);
+    assert.equal(recorded?.rounds, 11);
     assert.equal(
       statCoverageNote(model.players, new Map([[A, "Ada"]])),
       "Kills and K/D leave out matches with no stat line: Ada 1 of 2.",

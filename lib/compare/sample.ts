@@ -181,6 +181,8 @@ function addMatch(sample: PlayerSample, match: PreparedMatch, seat: PreparedSeat
     outcome,
     scoreLabel: scoreLabel(match, seat.team),
     statsRecorded: stats != null,
+    kills: stats?.kills ?? null,
+    rounds: match.rounds > 0 ? match.rounds : null,
     killsPerRound: stats && match.rounds > 0 ? stats.kills / match.rounds : null,
   });
 }

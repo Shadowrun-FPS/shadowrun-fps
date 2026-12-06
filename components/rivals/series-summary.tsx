@@ -12,6 +12,7 @@ import {
   formatSeriesScore,
   mapRecords,
   playerName,
+  possessiveName,
   resultFor,
   seriesRecord,
 } from "@/lib/rivals/pairs";
@@ -36,13 +37,14 @@ function RecordLine({ label, record }: { label: string; record: SeriesRecord }) 
   );
 }
 
-function leadText(record: SeriesRecord): string {
+function leadText(name: string, record: SeriesRecord): string {
   if (record.decisive === 0) return "No decisive results in the recorded history.";
   if (record.wins === record.losses) return "The recorded series is tied.";
+  const margin = Math.abs(record.wins - record.losses);
   if (record.wins > record.losses) {
-    return `You lead the recorded series by ${record.wins - record.losses}.`;
+    return `${name} leads the recorded series by ${margin}.`;
   }
-  return `You trail in the recorded series by ${record.losses - record.wins}.`;
+  return `${name} trails in the recorded series by ${margin}.`;
 }
 
 function streakSentence(streak: SeriesStreak): string {
@@ -108,7 +110,8 @@ export function SeriesSummary({
   const streak = currentStreak(series.encounters, viewerId);
   const first = series.encounters[0];
   const latest = series.encounters[series.encounters.length - 1];
-  const stakes = nextEncounterStakes(lifetime, streak);
+  const viewerName = playerName(index, viewerId);
+  const stakes = nextEncounterStakes(lifetime, streak, viewerName);
   const opponent = index.players.get(opponentId);
 
   return (
@@ -130,7 +133,7 @@ export function SeriesSummary({
         <RecordLine label="Recorded history" record={lifetime} />
         <RecordLine label="Last 30 days" record={recent} />
       </div>
-      <p className="text-sm">{leadText(lifetime)}</p>
+      <p className="text-sm">{leadText(viewerName, lifetime)}</p>
       <p className="text-sm">{streakSentence(streak)}</p>
       <div>
         <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -240,12 +243,13 @@ function SeriesDetail({
       <section className="space-y-2">
         <h2 className="text-lg font-semibold tracking-tight">Performance</h2>
         <p className="text-sm text-muted-foreground">
-          Your performance in matches against this opponent&apos;s team. Rounds are the recorded
-          score total. Missing stat lines are left out.
+          {possessiveName(playerName(index, viewerId))} performance in matches against this
+          opponent&apos;s team. Rounds are the recorded score total. Missing stat lines are left
+          out.
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
           <PerformanceColumn title="These meetings" rates={performance.versus} />
-          <PerformanceColumn title="Your other recorded matches" rates={performance.other} />
+          <PerformanceColumn title="Other recorded matches" rates={performance.other} />
         </div>
       </section>
     </div>

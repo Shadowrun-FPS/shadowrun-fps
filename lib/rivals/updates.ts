@@ -1,5 +1,5 @@
 import { HIGHLIGHT_WINDOW_MS } from "@/lib/rivals/config";
-import { playerName, resultFor } from "@/lib/rivals/pairs";
+import { playerName, possessiveName, resultFor } from "@/lib/rivals/pairs";
 import { buildStoryEvents, storyText } from "@/lib/rivals/stories";
 import type {
   RivalEncounter,
@@ -167,8 +167,8 @@ export function updatesSinceLastSeen(
       id: `main:${mainRivalId ?? "none"}`,
       kind: "main_rival",
       text: mainRivalId
-        ? `Your Main Rival is now ${playerName(index, mainRivalId)}.`
-        : "You no longer have a Main Rival in the last 30 days.",
+        ? `${possessiveName(playerName(index, playerId))} Main Rival is now ${playerName(index, mainRivalId)}.`
+        : `${playerName(index, playerId)} no longer has a Main Rival in the last 30 days.`,
     });
   }
 

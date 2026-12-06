@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Link2, RefreshCw, X } from "lucide-react";
 
@@ -10,12 +9,14 @@ import { MatchEvidence } from "@/components/compare/match-evidence";
 import { ComparisonTable } from "@/components/compare/metric-list";
 import { RecentForm } from "@/components/compare/recent-form";
 import { PlayerNameSearch } from "@/components/leaderboard/player-name-search";
+import { PlayerSheet } from "@/components/leaderboard/player-sheet";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/components/ui/use-toast";
 import { LocalDateTime } from "@/components/local-date-time";
 import { MAX_COMPARE_PLAYERS } from "@/lib/compare/config";
+import { compactDisplayName } from "@/lib/compare/names";
 import { buildMetricRows, statCoverageNote } from "@/lib/compare/present";
 import {
   activeFilterCount,
@@ -51,6 +52,7 @@ export function CompareBrowser({
   const { toast } = useToast();
   const [query, setQuery] = useState(initialQuery);
   const [searchValue, setSearchValue] = useState("");
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
 
   const roster = useMemo(
     () => [...data.players, ...(data.unlistedPlayers ?? [])],
@@ -113,6 +115,15 @@ export function CompareBrowser({
     setSearchValue("");
   };
 
+  const openPlayer = useCallback((playerId: string) => {
+    setSelectedPlayerId(playerId);
+  }, []);
+
+  const selectedPlayer = useMemo(
+    () => (selectedPlayerId ? (byId.get(selectedPlayerId) ?? null) : null),
+    [byId, selectedPlayerId],
+  );
+
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}${compareHref(query)}`);
@@ -123,18 +134,23 @@ export function CompareBrowser({
   };
 
   return (
-    <div className="min-w-0 space-y-6 overflow-x-hidden">
+    <div className="min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
           Updated <LocalDateTime iso={data.updatedAt} />
         </p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" variant="outline" onClick={() => void copyLink()}>
-            <Link2 aria-hidden="true" />
+            <Link2 aria-hidden="true" size={14} style={{ width: 14, height: 14 }} />
             Copy link
           </Button>
           <Button type="button" size="sm" variant="outline" onClick={onRefresh} disabled={isRefreshing}>
-            <RefreshCw className={cn(isRefreshing && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />
+            <RefreshCw
+              aria-hidden="true"
+              size={12}
+              style={{ width: 12, height: 12 }}
+              className={cn(isRefreshing && "animate-spin motion-reduce:animate-none")}
+            />
             Refresh
           </Button>
         </div>
@@ -184,13 +200,14 @@ export function CompareBrowser({
                   key={id}
                   className={cn("flex min-w-0 items-center gap-1 bg-card pl-3", spansRow && "md:col-span-2")}
                 >
-                  <Link
-                    href={`/leaderboard?player=${id}`}
-                    className="min-w-0 flex-1 truncate py-3 text-sm font-medium underline-offset-4 hover:underline"
+                  <button
+                    type="button"
+                    onClick={() => openPlayer(id)}
+                    className="min-w-0 flex-1 truncate py-3 text-left text-sm font-medium underline-offset-4 hover:underline"
                     title={name}
                   >
-                    {name}
-                  </Link>
+                    {compactDisplayName(name, 32)}
+                  </button>
                   <Button
                     type="button"
                     variant="ghost"
@@ -295,13 +312,27 @@ export function CompareBrowser({
         </div>
       ) : query.playerIds.length > 0 ? (
         <>
-          <ComparisonTable rows={rows} people={people} />
+          <ComparisonTable rows={rows} people={people} onSelectPlayer={openPlayer} />
           {coverageNote ? <p className="text-xs text-muted-foreground">{coverageNote}</p> : null}
           <RecentForm players={model.players} names={names} scope={query.scope} />
-          <MapBreakdown players={model.players} names={names} />
+          <MapBreakdown players={model.players} names={names} onSelectPlayer={openPlayer} />
           <MatchEvidence players={model.players} names={names} scope={query.scope} />
         </>
       ) : null}
+
+      <PlayerSheet
+        player={selectedPlayer}
+        players={roster}
+        matches={data.matches}
+        open={selectedPlayerId !== null}
+        showRank={
+          selectedPlayer ? !data.unlistedPlayers?.some((player) => player.id === selectedPlayer.id) : true
+        }
+        showCompareLink={false}
+        onOpenChange={(open) => {
+          if (!open) setSelectedPlayerId(null);
+        }}
+      />
     </div>
   );
 }

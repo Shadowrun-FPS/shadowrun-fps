@@ -5,6 +5,7 @@ import type { MetricCell, MetricRow, PlayerSample } from "@/types/compare";
 interface DraftCell {
   playerId: string;
   text: string;
+  detail: string | null;
   accessibleText: string;
   plot: number | null;
   sample: number;
@@ -33,8 +34,9 @@ function cell(
   sample: number,
   coverage: string | null,
   eligible: boolean,
+  detail: string | null = null,
 ): DraftCell {
-  return { playerId, text, accessibleText, plot, sample, coverage, eligible };
+  return { playerId, text, detail, accessibleText, plot, sample, coverage, eligible };
 }
 
 function unavailable(playerId: string, sample: number, coverage: string | null): DraftCell {
@@ -64,6 +66,7 @@ function finish(drafts: DraftCell[], higherIsBetter: boolean): MetricCell[] {
     return {
       playerId: draft.playerId,
       text: draft.text,
+      detail: draft.detail,
       accessibleText: highest ? `${draft.accessibleText}. Highest in this sample` : draft.accessibleText,
       plot: draft.plot,
       bar,
@@ -202,12 +205,13 @@ export function buildMetricRows(players: PlayerSample[]): MetricRow[] {
           const record = `${sample.wins}–${sample.losses}`;
           return cell(
             sample.playerId,
-            `${rate} (${record})`,
+            rate,
             `Win rate ${rate}, ${sample.wins} wins and ${sample.losses} losses`,
             value,
             sample.matches,
             null,
             sample.matches >= LOW_SAMPLE_MATCHES,
+            record,
           );
         }),
         true,

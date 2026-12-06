@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatMatchDateTime } from "@/lib/match-date";
 import { rivalryHref } from "@/lib/rivals/links";
-import { formatSeriesScore, playerName } from "@/lib/rivals/pairs";
+import { formatSeriesScore, playerName, possessiveName } from "@/lib/rivals/pairs";
 import type { FeaturedRival, RivalIndex, SeriesStreak } from "@/types/rivals";
 
 const BADGE_TEXT = {
@@ -73,8 +73,9 @@ export function RivalCard({
             />
             <p className="text-2xl font-semibold tabular-nums tracking-tight">
               <span className="sr-only">
-                Your record, {featured.recent.wins} {featured.recent.wins === 1 ? "win" : "wins"} and{" "}
-                {featured.recent.losses} {featured.recent.losses === 1 ? "loss" : "losses"}.{" "}
+                Record from {possessiveName(playerName(index, viewerId))} side, {featured.recent.wins}{" "}
+                {featured.recent.wins === 1 ? "win" : "wins"} and {featured.recent.losses}{" "}
+                {featured.recent.losses === 1 ? "loss" : "losses"}.{" "}
               </span>
               <span aria-hidden="true">
                 {formatSeriesScore(featured.recent.wins, featured.recent.losses)}
@@ -91,7 +92,7 @@ export function RivalCard({
           <ResultPips results={featured.recent.lastFive} className="mt-3" />
           <p className="mt-3 text-sm leading-relaxed">{featured.explanation}</p>
           {featured.mutualMain ? (
-            <p className="mt-2 text-sm font-medium">You are each other’s Main Rival.</p>
+            <p className="mt-2 text-sm font-medium">They are each other&apos;s Main Rival.</p>
           ) : null}
           {viewerImage ? (
             <span className="sr-only">Signed-in Discord avatar is shown on your own player chip.</span>

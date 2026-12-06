@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import { formatMatchDateTime } from "@/lib/match-date";
+import { LocalWhen, LocalWhenHint } from "@/components/local-date-time";
+import { compactDisplayName } from "@/lib/compare/names";
 import { cn } from "@/lib/utils";
 import type { CompareEvidence, CompareScope, PlayerSample } from "@/types/compare";
 
@@ -60,12 +61,13 @@ export function MatchEvidence({
                     role="tab"
                     aria-selected={selected}
                     className={cn(
-                      "inline-flex min-h-11 items-center rounded-full border px-3 text-sm",
+                      "inline-flex min-h-11 max-w-[11rem] items-center truncate rounded-full border px-3 text-sm",
                       selected ? "border-transparent bg-secondary" : "border-border/70 bg-card",
                     )}
+                    title={name}
                     onClick={() => setActiveId(sample.playerId)}
                   >
-                    {name}
+                    {compactDisplayName(name, 18)}
                   </button>
                 );
               })}
@@ -93,11 +95,12 @@ function SharedTable({
           <tr className="text-left">
             <th className="sticky left-0 z-10 min-w-[12rem] bg-card px-3 py-3 font-medium text-muted-foreground shadow-[1px_0_0_0_hsl(var(--border))]">
               Match
+              <LocalWhenHint className="mt-0.5 block text-[0.65rem] font-normal normal-case tracking-normal text-muted-foreground" />
             </th>
             {players.map((sample) => (
               <th key={sample.playerId} className="min-w-[8rem] px-3 py-3 font-semibold">
                 <span className="block truncate" title={names.get(sample.playerId)}>
-                  {names.get(sample.playerId)}
+                  {compactDisplayName(names.get(sample.playerId) ?? "Player", 16)}
                 </span>
               </th>
             ))}
@@ -111,7 +114,7 @@ function SharedTable({
                 className="sticky left-0 z-10 bg-card px-3 py-2.5 text-left font-medium shadow-[1px_0_0_0_hsl(var(--border))]"
               >
                 <Link href={`/matches?match=${item.matchId}`} className="underline-offset-4 hover:underline">
-                  {formatMatchDateTime(item.finishedAt)}
+                  <LocalWhen iso={item.finishedAt} />
                   <span className="mt-0.5 block font-normal text-muted-foreground">{item.map}</span>
                 </Link>
               </th>
@@ -133,28 +136,31 @@ function SharedTable({
 
 function GameLog({ sample }: { sample: PlayerSample }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border/60 bg-card">
-      <table className="w-full min-w-[32rem] border-collapse text-sm">
+    <div className="rounded-xl border border-border/60 bg-card">
+      <table className="w-full table-fixed border-collapse text-sm">
         <thead>
           <tr className="text-left text-muted-foreground">
-            <th className="px-3 py-3 font-medium">When</th>
-            <th className="px-3 py-3 font-medium">Map</th>
-            <th className="px-3 py-3 font-medium">Result</th>
+            <th className="w-[38%] px-3 py-3 font-medium">
+              When
+              <LocalWhenHint className="mt-0.5 block text-[0.65rem] font-normal normal-case tracking-normal text-muted-foreground" />
+            </th>
+            <th className="w-[32%] px-3 py-3 font-medium">Map</th>
+            <th className="w-[30%] px-3 py-3 font-medium">Result</th>
           </tr>
         </thead>
         <tbody>
           {sample.evidence.map((item) => (
             <tr key={item.matchId} className="border-t border-border/40">
-              <td className="px-3 py-2.5">
+              <td className="px-2 py-2.5 md:px-3">
                 <Link
                   href={`/matches?match=${item.matchId}`}
-                  className="font-medium underline-offset-4 hover:underline"
+                  className="text-xs font-medium underline-offset-4 hover:underline md:text-sm"
                 >
-                  {formatMatchDateTime(item.finishedAt)}
+                  <LocalWhen iso={item.finishedAt} />
                 </Link>
               </td>
-              <td className="px-3 py-2.5">{item.map}</td>
-              <td className="px-3 py-2.5 tabular-nums">{resultText(item)}</td>
+              <td className="px-3 py-2.5 break-words">{item.map}</td>
+              <td className="break-words px-3 py-2.5 tabular-nums">{resultText(item)}</td>
             </tr>
           ))}
         </tbody>
