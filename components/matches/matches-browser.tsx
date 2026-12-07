@@ -11,6 +11,7 @@ import {
 import { useSearchParams } from "next/navigation";
 import { RefreshCw, SlidersHorizontal, X } from "lucide-react";
 
+import { RankedLadderScope } from "@/components/leaderboard/ladder-switch";
 import { PlayerNameSearch } from "@/components/leaderboard/player-name-search";
 import { PlayerSheet } from "@/components/leaderboard/player-sheet";
 import { Button } from "@/components/ui/button";
@@ -31,15 +32,18 @@ import {
   seriesMatchesFocus,
 } from "@/lib/match-browse";
 import { formatMatchDateTime } from "@/lib/match-date";
+import { ladderBoard } from "@/lib/ranked-ladder";
+import { postedRosterLabels, seriesMatchesRoster, withAllRosterLabel } from "@/lib/roster-size";
 import { cn } from "@/lib/utils";
 import type {
-  LeaderboardMatch,
+  LeaderboardPayload,
   LeaderboardPlayer,
   MatchFilters,
   RankedMatchSeries,
   RankedTeamId,
 } from "@/types";
 
+import { RosterSizeSwitch, useRosterSelection } from "./roster-size-switch";
 import { SeriesCard } from "./series-card";
 
 const RESULTS_PER_PAGE = 8;
@@ -47,17 +51,14 @@ const RESULTS_PER_PAGE = 8;
 interface MatchesBrowserProps {
   seriesList: RankedMatchSeries[];
   updatedAt: string;
-  players: LeaderboardPlayer[];
-  /** Profiles kept off the public leaderboard, available for match sheets. */
-  unlistedPlayers: LeaderboardPlayer[];
-  leaderboardMatches: LeaderboardMatch[];
+  leaderboard: LeaderboardPayload | null;
   onRefresh: () => void;
   isRefreshing: boolean;
 }
 
 function resultNoun(seriesList: RankedMatchSeries[], count: number): string {
   const hasSeries = seriesList.some((series) => series.format === "bo3");
-  const hasSingles = seriesList.some((series) => series.format === "single");
+  const hasSingles = seriesList.some((series) => series.format === "bo1");
   if (hasSeries && hasSingles) return count === 1 ? "result" : "results";
   if (hasSeries) return "series";
   return count === 1 ? "match" : "matches";
@@ -67,37 +68,65 @@ function resultNoun(seriesList: RankedMatchSeries[], count: number): string {
 export function MatchesBrowser({
   seriesList,
   updatedAt,
-  players,
-  unlistedPlayers,
-  leaderboardMatches,
+  leaderboard,
   onRefresh,
   isRefreshing,
 }: MatchesBrowserProps) {
   const searchParams = useSearchParams();
   const focusId = searchParams.get("match");
+  const rosterLabels = useMemo(() => withAllRosterLabel(postedRosterLabels(seriesList)), [seriesList]);
+  const focusedRoster = useMemo(() => {
+    if (!focusId) return null;
+    return seriesList.find((series) => seriesMatchesFocus(series, focusId))?.rosterLabel ?? null;
+  }, [focusId, seriesList]);
+  const { roster, setRoster, ladder } = useRosterSelection(rosterLabels, focusedRoster);
+  const board = useMemo(
+    () => (leaderboard ? ladderBoard(leaderboard, ladder) : null),
+    [ladder, leaderboard],
+  );
+  const rosterSeries = useMemo(
+    () => (roster ? seriesList.filter((series) => seriesMatchesRoster(series, roster)) : []),
+    [roster, seriesList],
+  );
   const [filters, setFilters] = useState<MatchFilters>(DEFAULT_MATCH_FILTERS);
   const deferredFilters = useDeferredValue(filters);
   const isUpdating = deferredFilters !== filters;
 
   const matches = useMemo(
-    () => filterMatchSeries(seriesList, deferredFilters),
-    [deferredFilters, seriesList],
+    () => filterMatchSeries(rosterSeries, deferredFilters),
+    [deferredFilters, rosterSeries],
   );
 
   const [requestedPage, setRequestedPage] = useState(1);
   const listTopRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setRequestedPage(1);
+  }, [roster]);
+
+  useEffect(() => {
+    setFilters((current) =>
+      current.mapId !== "all" &&
+      !rosterSeries.some((series) =>
+        series.games.some((game) => game.mapId === current.mapId),
+      )
+        ? { ...current, mapId: "all" }
+        : current,
+    );
+  }, [rosterSeries]);
+
   const pageCount = Math.max(1, Math.ceil(matches.length / RESULTS_PER_PAGE));
   const currentPage = Math.min(requestedPage, pageCount);
 
   const mapOptions = useMemo(() => {
     const maps = new Map<string, string>();
-    for (const series of seriesList) {
+    for (const series of rosterSeries) {
       for (const game of series.games) maps.set(game.mapId, game.mapName);
     }
     return [...maps.entries()].sort((first, second) =>
       first[1].localeCompare(second[1]),
     );
-  }, [seriesList]);
+  }, [rosterSeries]);
 
   useEffect(() => {
     if (!focusId) return;
@@ -133,12 +162,12 @@ export function MatchesBrowser({
 
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const sheetPlayers = useMemo(
-    () => [...players, ...unlistedPlayers],
-    [players, unlistedPlayers],
+    () => (board ? [...board.players, ...board.unlistedPlayers] : []),
+    [board],
   );
   const unlistedPlayerIds = useMemo(
-    () => new Set(unlistedPlayers.map((player) => player.id)),
-    [unlistedPlayers],
+    () => new Set(board?.unlistedPlayers.map((player) => player.id) ?? []),
+    [board],
   );
   const playersById = useMemo(() => {
     const byId = new Map<string, LeaderboardPlayer>();
@@ -195,7 +224,9 @@ export function MatchesBrowser({
   const rangeEnd = (currentPage - 1) * RESULTS_PER_PAGE + visibleMatches.length;
 
   return (
+    <RankedLadderScope ladder={ladder} roster={roster ?? undefined}>
     <div className="space-y-3">
+      <RosterSizeSwitch labels={rosterLabels} value={roster} onChange={setRoster} />
       <div className="space-y-2">
         <div className="flex gap-2">
           <PlayerNameSearch
@@ -214,8 +245,10 @@ export function MatchesBrowser({
             className="shrink-0 px-3"
           >
             <RefreshCw
-              className={cn(isRefreshing && "animate-spin")}
               aria-hidden="true"
+              size={12}
+              style={{ width: 12, height: 12 }}
+              className={cn(isRefreshing && "animate-spin motion-reduce:animate-none")}
             />
           </Button>
           <Button
@@ -322,6 +355,10 @@ export function MatchesBrowser({
         </div>
       </div>
 
+      <p className="text-right text-xs text-muted-foreground">
+        Updated {formatMatchDateTime(updatedAt)}
+      </p>
+
       <div
         ref={listTopRef}
         className="flex min-h-[2.25rem] items-center justify-between gap-2 text-sm text-muted-foreground"
@@ -330,9 +367,6 @@ export function MatchesBrowser({
           {matches.length > 0
             ? `Showing ${rangeStart}-${rangeEnd} of ${matches.length} ${noun}`
             : `0 ${noun} found`}
-        </span>
-        <span className="hidden text-xs sm:inline">
-          Updated {formatMatchDateTime(updatedAt)}
         </span>
         {hasActiveFilters ? (
           <Button
@@ -386,7 +420,8 @@ export function MatchesBrowser({
       <PlayerSheet
         player={selectedPlayer}
         players={sheetPlayers}
-        matches={leaderboardMatches}
+        matches={board?.matches ?? []}
+        history={leaderboard}
         open={selectedPlayer !== null}
         showRank={
           selectedPlayer != null && !unlistedPlayerIds.has(selectedPlayer.id)
@@ -396,5 +431,6 @@ export function MatchesBrowser({
         }}
       />
     </div>
+    </RankedLadderScope>
   );
 }

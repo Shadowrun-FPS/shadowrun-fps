@@ -1,4 +1,5 @@
-import type { LeaderboardPayload } from "@/types/leaderboard";
+import type { LeaderboardPayload, RankedLadderId } from "@/types/leaderboard";
+import { ladderRoster } from "@/lib/ranked-ladder";
 import type {
   EncounterResult,
   MapSeriesRecord,
@@ -140,6 +141,11 @@ export function buildRivalIndex(source: RivalSource): RivalIndex {
 
   for (const match of matches) {
     const finishedAtMs = parseTimestamp(match.finishedAt) ?? 0;
+    const roundScore = match.roundScore ?? match.score;
+    const rounds =
+      typeof match.rounds === "number" && match.rounds > 0
+        ? match.rounds
+        : roundScore[0] + roundScore[1];
     const decisive =
       match.winningTeam === 0
         ? match.score[0] > match.score[1]
@@ -175,6 +181,8 @@ export function buildRivalIndex(source: RivalSource): RivalIndex {
           mode: match.mode,
           number: match.number,
           score: match.score,
+          rounds,
+          roundScore,
           decisive,
           winningTeam: decisive ? match.winningTeam : null,
           seats: left.id === low ? [left, right] : [right, left],
@@ -219,8 +227,12 @@ export function buildRivalIndex(source: RivalSource): RivalIndex {
   };
 }
 
-export function rivalIndexFromPayload(payload: LeaderboardPayload): RivalIndex {
-  const profiles = [...payload.players, ...(payload.unlistedPlayers ?? [])];
+export function rivalIndexFromPayload(
+  payload: LeaderboardPayload,
+  ladder: RankedLadderId = "team",
+): RivalIndex {
+  const profiles = ladderRoster(payload, ladder);
+  const matches = payload.ladders[ladder].matches;
   return buildRivalIndex({
     updatedAt: payload.updatedAt,
     players: profiles.map((player) => ({
@@ -228,13 +240,15 @@ export function rivalIndexFromPayload(payload: LeaderboardPayload): RivalIndex {
       name: player.name,
       tier: player.tier,
     })),
-    matches: payload.matches.map((match) => ({
+    matches: matches.map((match) => ({
       id: match.id,
       finishedAt: match.finishedAt,
       map: match.map,
       mode: match.mode,
       number: match.number,
       score: match.score,
+      rounds: match.rounds,
+      roundScore: match.roundScore,
       winningTeam: match.decisive ? match.winningTeam : null,
       players: match.players.map((player) => ({
         id: player.id,
@@ -293,7 +307,7 @@ export function seriesRecord(
 
     if (result !== "unresolved") {
       record.decisive += 1;
-      const margin = Math.abs(encounter.score[0] - encounter.score[1]);
+      const margin = Math.abs(encounter.roundScore[0] - encounter.roundScore[1]);
       if (margin <= CLOSE_MARGIN) record.close += 1;
     }
 

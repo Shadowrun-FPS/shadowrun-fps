@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "../ui/button";
-import { LogOut, Swords } from "lucide-react";
+import { LogOut, Swords, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { UserPermissions, UserRoleInfo } from "@/lib/client-config";
 import { rivalsOverviewHref } from "@/lib/rivals/links";
@@ -35,6 +35,7 @@ interface UserData {
     discordNickname?: string;
     discordProfilePicture?: string;
   } | null;
+  playerHref?: string | null;
 }
 
 export default function AccountDropdown() {
@@ -43,6 +44,7 @@ export default function AccountDropdown() {
     useState<UserPermissions | null>(null);
   const [userRoleDisplay, setUserRoleDisplay] = useState<UserRoleInfo[]>([]);
   const [guildNickname, setGuildNickname] = useState<string | null>(null);
+  const [playerHref, setPlayerHref] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const fetchUserDataRef = useRef(false);
   const lastUserIdRef = useRef<string | null>(null);
@@ -56,6 +58,7 @@ export default function AccountDropdown() {
     if (lastUserIdRef.current !== currentUserId) {
       fetchUserDataRef.current = false;
       lastUserIdRef.current = currentUserId;
+      setPlayerHref(null);
     }
 
     if (fetchUserDataRef.current || !currentUserId) {
@@ -89,6 +92,7 @@ export default function AccountDropdown() {
               session.user.name ||
               null
           );
+          setPlayerHref(userData.playerHref ?? null);
         } catch (error) {
           // If API fails, use fallback data from session
           const fallbackName =
@@ -163,6 +167,14 @@ export default function AccountDropdown() {
             </>
           )}
 
+          {playerHref ? (
+            <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-xl py-2.5">
+              <Link href={playerHref}>
+                <UserRound className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
+                My Profile
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-xl py-2.5">
             <Link href={rivalsOverviewHref()}>
               <Swords className="h-4 w-4 shrink-0 opacity-90" aria-hidden />

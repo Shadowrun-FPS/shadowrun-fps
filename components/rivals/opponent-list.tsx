@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 
+import { useLadderId, useRosterLabel } from "@/components/leaderboard/ladder-switch";
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -90,6 +91,8 @@ export function OpponentList({
   opponents: OpponentSummary[];
   featured: FeaturedSet;
 }) {
+  const ladder = useLadderId();
+  const rosterLabel = useRosterLabel();
   const [sortKey, setSortKey] = useState<SortKey>("meetings");
   const [direction, setDirection] = useState<"asc" | "desc">("desc");
   const [query, setQuery] = useState("");
@@ -229,7 +232,7 @@ export function OpponentList({
                   </td>
                   <td className="px-2 py-3 text-right">
                     <Link
-                      href={rivalryHref(summary.pairKey, viewerId)}
+                      href={rivalryHref(summary.pairKey, viewerId, ladder, rosterLabel)}
                       className={cn("font-medium text-primary underline-offset-4 hover:underline")}
                     >
                       Details
@@ -268,6 +271,8 @@ function OpponentBody({
   summary: OpponentSummary;
   featured: FeaturedSet;
 }) {
+  const ladder = useLadderId();
+  const rosterLabel = useRosterLabel();
   const opponent = index.players.get(summary.opponentId);
   return (
     <div className="space-y-2">
@@ -288,7 +293,7 @@ function OpponentBody({
       <div className="flex items-center justify-between gap-2">
         <OpponentBadge summary={summary} featured={featured} />
         <Link
-          href={rivalryHref(summary.pairKey, viewerId)}
+          href={rivalryHref(summary.pairKey, viewerId, ladder, rosterLabel)}
           className="text-sm font-medium text-primary underline-offset-4 hover:underline"
         >
           Details

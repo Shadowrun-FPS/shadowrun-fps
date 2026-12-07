@@ -1,77 +1,42 @@
-import { getRankedSnapshot } from "@/lib/leaderboard";
 import { resolveRankedMap } from "@/lib/match-maps";
 import { cachedQuery } from "@/lib/query-cache";
+import { readKnownRaces } from "@/lib/ranked-race";
+import { assertSafeRankedUrl, fetchRankedJson } from "@/lib/ranked-upstream";
 import { safeLog, sanitizeString } from "@/lib/security";
 import {
-  RANKED_PUBLIC_SCHEMA,
+  RANKED_MATCHES_SCHEMA,
   type MatchFormat,
   type MatchScoreboardPlayer,
   type RankedAccuracyStats,
   type RankedArtifactStats,
   type RankedCombatStats,
   type RankedFriendlyFireStats,
+  type RankedLadderId,
   type RankedMatchGame,
   type RankedMatchSeries,
   type RankedMatchesPayload,
   type RankedMoneyColumns,
   type RankedPlayerScoreboard,
+  type RankedPlayerTotals,
   type RankedRoundEndStats,
+  type RankedSeriesPlayer,
   type RankedStatSummary,
   type RankedTeamId,
   type RankedTeamPlayStats,
 } from "@/types";
 
+const DEFAULT_MATCHES_URL =
+  "https://test-downloads.shadowrunfps.com/ranked/v1/matches.json";
+const FETCH_TIMEOUT_MS = 20_000;
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const CACHE_TTL_MS = 60_000;
-const CACHE_KEY = "matches:public:v4";
-const MAX_PLAYERS = 5_000;
-const MAX_MATCHES = 500;
+const RAW_CACHE_KEY = "ranked:matches:v2";
+const CACHE_KEY = "matches:public:v5";
+const MAX_RAW_MATCHES = 2_000;
+const MAX_COMPLETED_MATCHES = 500;
 const MAX_MATCH_PLAYERS = 16;
 const MAX_NAME_LENGTH = 64;
-const MAX_SERIES_ID_LENGTH = 64;
 const PLAYER_ID_PATTERN = /^[a-f0-9]{24}$/i;
-
-interface SnapshotPlayer {
-  id: unknown;
-  name: unknown;
-}
-
-interface SnapshotMatchPlayer {
-  eloBefore: unknown;
-  eloChange: unknown;
-  id: unknown;
-  performanceUsed: unknown;
-  scoreboard: unknown;
-  team: unknown;
-}
-
-interface SnapshotMatch {
-  finishedAt: unknown;
-  format?: unknown;
-  gameNumber?: unknown;
-  id: unknown;
-  map: unknown;
-  mode: unknown;
-  number: unknown;
-  players: unknown;
-  score: unknown;
-  series?: unknown;
-  seriesFormat?: unknown;
-  seriesId?: unknown;
-  winningTeam: unknown;
-}
-
-interface Snapshot {
-  matches: unknown;
-  players: unknown;
-  schema: unknown;
-  updatedAt: unknown;
-}
-
-interface PendingGame {
-  game: RankedMatchGame;
-  seriesId: string | null;
-  explicitFormat: MatchFormat | null;
-}
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
@@ -263,213 +228,284 @@ export function parsePlayerScoreboard(value: unknown): RankedPlayerScoreboard | 
   return hasSection ? scoreboard : null;
 }
 
-function readFormat(value: unknown): MatchFormat | null {
-  if (value === "bo3" || value === "single") return value;
-  return null;
+function asNonNegative(value: unknown): number {
+  const count = asCount(value);
+  return count ?? 0;
 }
 
-function readSeriesLink(entry: SnapshotMatch): {
-  seriesId: string | null;
-  format: MatchFormat | null;
-  gameNumber: number | null;
-} {
-  const record = entry as unknown as Record<string, unknown>;
-  const nested = asRecord(record.series);
-  const rawId = [record.seriesId, record.series_id, nested?.id].find(
-    (value) => typeof value === "string",
-  );
-  const seriesId =
-    typeof rawId === "string"
-      ? sanitizeString(rawId, MAX_SERIES_ID_LENGTH) || null
-      : null;
+function parseTotals(value: unknown): RankedPlayerTotals | null {
+  const source = asRecord(value);
+  if (!source) return null;
+  return {
+    artifactPickups: asNonNegative(source.artifactPickups),
+    artifactScores: asNonNegative(source.artifactScores),
+    deaths: asNonNegative(source.deaths),
+    friendlyFireTotal: asNumber(source.friendlyFireTotal) ?? 0,
+    kills: asNonNegative(source.kills),
+    resurrects: asNonNegative(source.resurrects),
+    scoreboardBonus: asNumber(source.scoreboardBonus) ?? 0,
+    shotsFired: asNonNegative(source.shotsFired),
+    shotsHit: asNonNegative(source.shotsHit),
+  };
+}
 
-  const format =
-    readFormat(record.format) ??
-    readFormat(record.seriesFormat) ??
-    readFormat(record.series_format) ??
-    (nested ? readFormat(nested.format) : null);
+function readDamagePercent(scoreboard: unknown): number | null {
+  const combat = asRecord(asRecord(scoreboard)?.combat);
+  const value = combat?.damage_percent;
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
 
-  const gameNumber = asCount(
-    record.gameNumber ?? record.game_number ?? nested?.gameNumber ?? nested?.game_number,
-  );
-
-  return { seriesId, format, gameNumber };
+function pairScore(value: unknown): [number, number] | null {
+  if (!Array.isArray(value) || value.length < 2) return null;
+  const left = asCount(value[0]);
+  const right = asCount(value[1]);
+  if (left == null || right == null) return null;
+  return [left, right];
 }
 
 function teamId(value: unknown): RankedTeamId {
   return value === 1 ? 1 : 0;
 }
 
-function buildNames(players: unknown[]): Map<string, string> {
-  const names = new Map<string, string>();
-  for (const entry of players as SnapshotPlayer[]) {
-    if (!entry || typeof entry !== "object") continue;
-    if (typeof entry.id !== "string" || !PLAYER_ID_PATTERN.test(entry.id)) continue;
-    const name = sanitizeString(
-      typeof entry.name === "string" ? entry.name : "",
-      MAX_NAME_LENGTH,
-    );
-    if (!name) continue;
-    names.set(entry.id.toLowerCase(), name);
-  }
-  return names;
+function declaredTeam(value: unknown): RankedTeamId | null {
+  return value === 0 || value === 1 ? value : null;
 }
 
-function buildPlayer(
-  raw: SnapshotMatchPlayer,
-  namesById: Map<string, string>,
-): MatchScoreboardPlayer | null {
-  if (!raw || typeof raw !== "object") return null;
+function decisiveWinner(
+  declared: RankedTeamId | null,
+  score: [number, number],
+): RankedTeamId | null {
+  if (declared === 0 && score[0] > score[1]) return 0;
+  if (declared === 1 && score[1] > score[0]) return 1;
+  return null;
+}
+
+function readLadder(value: unknown): RankedLadderId {
+  return value === "2v2" ? "2v2" : "team";
+}
+
+function readFormat(value: unknown, mapCount: number): MatchFormat {
+  return value === "bo3" || mapCount > 1 ? "bo3" : "bo1";
+}
+
+function rosterLabel(players: Array<{ team: RankedTeamId }>): string {
+  let rna = 0;
+  let lineage = 0;
+  for (const player of players) {
+    if (player.team === 1) lineage += 1;
+    else rna += 1;
+  }
+  return `${rna}v${lineage}`;
+}
+
+function playerName(value: unknown, fallback: string): string {
+  const name = sanitizeString(typeof value === "string" ? value : "", MAX_NAME_LENGTH);
+  return name || fallback;
+}
+
+interface RawMatchPlayer {
+  eloAfter?: unknown;
+  eloBefore?: unknown;
+  eloChange?: unknown;
+  id?: unknown;
+  name?: unknown;
+  performanceUsed?: unknown;
+  race?: unknown;
+  racesPlayed?: unknown;
+  scoreboard?: unknown;
+  stats?: unknown;
+  team?: unknown;
+}
+
+function usableStats(raw: RawMatchPlayer): RankedPlayerTotals | null {
+  if (raw.performanceUsed === false) return null;
+  return parseTotals(raw.stats);
+}
+
+function buildRosterPlayer(raw: RawMatchPlayer): RankedSeriesPlayer | null {
   if (typeof raw.id !== "string" || !PLAYER_ID_PATTERN.test(raw.id)) return null;
-
   const id = raw.id.toLowerCase();
-  const scoreboard =
-    raw.performanceUsed === true ? parsePlayerScoreboard(raw.scoreboard) : null;
-
+  const stats = usableStats(raw);
+  const scoreboard = stats ? parsePlayerScoreboard(raw.scoreboard) : null;
   return {
     id,
-    name: namesById.get(id) ?? "Unknown",
+    name: playerName(raw.name, "Unknown"),
     team: teamId(raw.team),
-    elo: asNumber(raw.eloBefore),
+    eloBefore: asNumber(raw.eloBefore) ?? 0,
+    eloAfter: asNumber(raw.eloAfter) ?? 0,
     eloChange: asNumber(raw.eloChange),
-    performanceUsed: scoreboard != null,
-    scoreboard,
+    performanceUsed: stats != null && scoreboard != null,
+    stats,
+    damagePercent: stats ? readDamagePercent(raw.scoreboard) : null,
+    race: readKnownRaces(raw.race, raw.racesPlayed),
   };
 }
 
-function seriesWinner(score: [number, number]): RankedTeamId | null {
-  if (score[0] === score[1]) return null;
-  return score[1] > score[0] ? 1 : 0;
+function buildMapPlayer(
+  raw: RawMatchPlayer,
+  seriesPlayer: RankedSeriesPlayer | undefined,
+): MatchScoreboardPlayer | null {
+  if (typeof raw.id !== "string" || !PLAYER_ID_PATTERN.test(raw.id)) return null;
+  const id = raw.id.toLowerCase();
+  const stats = parseTotals(raw.stats);
+  const scoreboard = stats ? parsePlayerScoreboard(raw.scoreboard) : null;
+  return {
+    id,
+    name: playerName(raw.name, seriesPlayer?.name ?? "Unknown"),
+    team: teamId(raw.team),
+    elo: seriesPlayer ? seriesPlayer.eloBefore : null,
+    eloChange: seriesPlayer?.eloChange ?? null,
+    performanceUsed: scoreboard != null,
+    scoreboard,
+    stats,
+    race: readKnownRaces(raw.race, raw.racesPlayed) ?? seriesPlayer?.race ?? null,
+  };
 }
 
-function groupSeries(pending: PendingGame[]): RankedMatchSeries[] {
-  const groups = new Map<string, PendingGame[]>();
+function buildSeries(entry: Record<string, unknown>): RankedMatchSeries | null {
+  if (entry.status !== "completed") return null;
+  if (typeof entry.id !== "string" || !PLAYER_ID_PATTERN.test(entry.id)) return null;
+  if (typeof entry.finishedAt !== "string" || !entry.finishedAt.trim()) return null;
+  if (!Array.isArray(entry.players) || entry.players.length > MAX_MATCH_PLAYERS) return null;
+  if (!Array.isArray(entry.maps) || entry.maps.length === 0) return null;
 
-  for (const entry of pending) {
-    const key = entry.seriesId ?? `match:${entry.game.id}`;
-    const group = groups.get(key);
-    if (group) group.push(entry);
-    else groups.set(key, [entry]);
+  const roster: RankedSeriesPlayer[] = [];
+  for (const raw of entry.players as RawMatchPlayer[]) {
+    if (!raw || typeof raw !== "object") continue;
+    const player = buildRosterPlayer(raw);
+    if (player) roster.push(player);
   }
+  if (roster.length === 0) return null;
 
-  const seriesList: RankedMatchSeries[] = [];
-
-  for (const [key, entries] of groups) {
-    const ordered = [...entries].sort((first, second) => {
-      const firstNumber = first.game.gameNumber;
-      const secondNumber = second.game.gameNumber;
-      if (firstNumber !== secondNumber) return firstNumber - secondNumber;
-      return first.game.finishedAt.localeCompare(second.game.finishedAt);
-    });
-
-    ordered.forEach((entry, index) => {
-      if (entry.seriesId) {
-        entry.game.gameNumber = index + 1;
-      }
-    });
-
-    const games = ordered.map((entry) => entry.game);
-    const explicitFormat = ordered.find((entry) => entry.explicitFormat)?.explicitFormat ?? null;
-    const format: MatchFormat =
-      games.length > 1 || explicitFormat === "bo3" ? "bo3" : "single";
-    const seriesScore: [number, number] = [0, 0];
-    for (const game of games) {
-      seriesScore[game.winningTeam] += 1;
-    }
-
-    const playedAt = games.reduce(
-      (latest, game) => (game.finishedAt > latest ? game.finishedAt : latest),
-      games[0]?.finishedAt ?? "",
+  const rosterById = new Map(roster.map((player) => [player.id, player]));
+  const games: RankedMatchGame[] = [];
+  entry.maps.forEach((rawMap, index) => {
+    const mapRecord = asRecord(rawMap);
+    if (!mapRecord) return;
+    const score = pairScore(mapRecord.score);
+    if (!score) return;
+    const mapName = sanitizeString(
+      typeof mapRecord.map === "string" ? mapRecord.map : "Unknown",
+      MAX_NAME_LENGTH,
     );
-
-    seriesList.push({
-      id: key.startsWith("match:") ? games[0].id : key,
-      format,
-      playedAt,
-      games,
-      seriesScore,
-      winner: seriesWinner(seriesScore),
+    const map = resolveRankedMap(mapName || "Unknown");
+    const players: MatchScoreboardPlayer[] = [];
+    if (Array.isArray(mapRecord.players)) {
+      for (const rawPlayer of mapRecord.players as RawMatchPlayer[]) {
+        if (!rawPlayer || typeof rawPlayer !== "object") continue;
+        const player = buildMapPlayer(rawPlayer, rosterById.get(
+          typeof rawPlayer.id === "string" ? rawPlayer.id.toLowerCase() : "",
+        ));
+        if (player) players.push(player);
+      }
+    }
+    const finishedAt = sanitizeString(
+      typeof mapRecord.finishedAt === "string" ? mapRecord.finishedAt : entry.finishedAt as string,
+      40,
+    );
+    games.push({
+      id: `${entry.id as string}-${index + 1}`.toLowerCase(),
+      gameNumber: index + 1,
+      rankedNumber: asCount(entry.number) ?? 0,
+      finishedAt,
+      mapId: map.id,
+      mapName: map.name,
+      mapImage: map.image,
+      mode: sanitizeString(typeof mapRecord.mode === "string" ? mapRecord.mode : "Ranked", 32),
+      winningTeam: declaredTeam(mapRecord.winningTeam) ?? teamId(score[1] > score[0] ? 1 : 0),
+      score,
+      players,
     });
-  }
+  });
 
-  seriesList.sort((first, second) => second.playedAt.localeCompare(first.playedAt));
-  return seriesList;
+  if (games.length === 0) return null;
+
+  const format = readFormat(entry.format, games.length);
+  const roundScore = games.reduce<[number, number]>(
+    (total, game) => [total[0] + game.score[0], total[1] + game.score[1]],
+    [0, 0],
+  );
+  const seriesScore =
+    format === "bo3"
+      ? (pairScore(entry.score) ?? [0, 0])
+      : decisiveWinner(declaredTeam(entry.winningTeam), roundScore) === 1
+        ? ([0, 1] as [number, number])
+        : decisiveWinner(declaredTeam(entry.winningTeam), roundScore) === 0
+          ? ([1, 0] as [number, number])
+          : ([0, 0] as [number, number]);
+  const winner =
+    format === "bo3"
+      ? decisiveWinner(declaredTeam(entry.winningTeam), seriesScore)
+      : decisiveWinner(declaredTeam(entry.winningTeam), roundScore);
+
+  return {
+    id: entry.id.toLowerCase(),
+    format,
+    ladder: readLadder(entry.ladder),
+    rosterLabel: rosterLabel(roster),
+    number: asCount(entry.number) ?? 0,
+    playedAt: sanitizeString(entry.finishedAt as string, 40),
+    games,
+    seriesScore,
+    winner,
+    roster,
+  };
 }
 
 export function normalizeRankedMatches(raw: unknown): RankedMatchesPayload {
   if (!raw || typeof raw !== "object") {
-    throw new Error("Ranked snapshot is empty.");
+    throw new Error("Ranked matches are empty.");
   }
 
-  const snapshot = raw as Snapshot;
-  if (snapshot.schema !== RANKED_PUBLIC_SCHEMA) {
-    throw new Error("Ranked snapshot schema is unsupported.");
+  const snapshot = raw as { matches?: unknown; schema?: unknown; updatedAt?: unknown };
+  if (snapshot.schema !== RANKED_MATCHES_SCHEMA) {
+    throw new Error("Ranked matches schema is unsupported.");
   }
   if (typeof snapshot.updatedAt !== "string" || !snapshot.updatedAt.trim()) {
-    throw new Error("Ranked snapshot is missing updatedAt.");
+    throw new Error("Ranked matches are missing updatedAt.");
   }
-  if (!Array.isArray(snapshot.players) || !Array.isArray(snapshot.matches)) {
-    throw new Error("Ranked snapshot is missing players or matches.");
+  if (!Array.isArray(snapshot.matches)) {
+    throw new Error("Ranked matches are missing matches.");
   }
-  if (snapshot.players.length > MAX_PLAYERS || snapshot.matches.length > MAX_MATCHES) {
-    throw new Error("Ranked snapshot exceeds size limits.");
+  if (snapshot.matches.length > MAX_RAW_MATCHES) {
+    throw new Error("Ranked matches exceed size limits.");
   }
 
-  const namesById = buildNames(snapshot.players);
-  const pending: PendingGame[] = [];
-
-  for (const entry of snapshot.matches as SnapshotMatch[]) {
-    if (!entry || typeof entry !== "object") continue;
-    if (typeof entry.id !== "string" || !PLAYER_ID_PATTERN.test(entry.id)) continue;
-    if (typeof entry.finishedAt !== "string") continue;
-    if (!Array.isArray(entry.players) || entry.players.length > MAX_MATCH_PLAYERS) {
-      continue;
-    }
-
-    const players: MatchScoreboardPlayer[] = [];
-    for (const rawPlayer of entry.players as SnapshotMatchPlayer[]) {
-      const player = buildPlayer(rawPlayer, namesById);
-      if (player) players.push(player);
-    }
-
-    const score = Array.isArray(entry.score) ? entry.score : [];
-    const mapName = sanitizeString(
-      typeof entry.map === "string" ? entry.map : "Unknown",
-      64,
-    );
-    const map = resolveRankedMap(mapName);
-    const link = readSeriesLink(entry);
-    const finishedAt = sanitizeString(entry.finishedAt, 40);
-
-    pending.push({
-      seriesId: link.seriesId,
-      explicitFormat: link.format,
-      game: {
-        id: entry.id.toLowerCase(),
-        gameNumber: link.gameNumber && link.gameNumber > 0 ? link.gameNumber : 1,
-        rankedNumber: asCount(entry.number) ?? 0,
-        finishedAt,
-        mapId: map.id,
-        mapName: map.name,
-        mapImage: map.image,
-        mode: sanitizeString(typeof entry.mode === "string" ? entry.mode : "Unknown", 32),
-        winningTeam: teamId(entry.winningTeam),
-        score: [asCount(score[0]) ?? 0, asCount(score[1]) ?? 0],
-        players,
-      },
-    });
+  const series: RankedMatchSeries[] = [];
+  for (const entry of snapshot.matches) {
+    const record = asRecord(entry);
+    if (!record) continue;
+    const built = buildSeries(record);
+    if (built) series.push(built);
   }
+
+  series.sort((first, second) => second.playedAt.localeCompare(first.playedAt));
+  const kept = series.slice(0, MAX_COMPLETED_MATCHES);
 
   return {
-    schema: RANKED_PUBLIC_SCHEMA,
+    schema: RANKED_MATCHES_SCHEMA,
     updatedAt: sanitizeString(snapshot.updatedAt, 40),
-    series: groupSeries(pending),
+    series: kept,
   };
 }
 
+async function fetchMatchesFile(): Promise<unknown> {
+  const rawUrl = process.env.RANKED_MATCHES_URL?.trim() || DEFAULT_MATCHES_URL;
+  const url = assertSafeRankedUrl(rawUrl, "Ranked matches");
+  return fetchRankedJson(url, {
+    timeoutMs: FETCH_TIMEOUT_MS,
+    maxBytes: MAX_BODY_BYTES,
+    label: "Ranked matches",
+    dataCache: false,
+  });
+}
+
+export async function getRankedMatchesRaw(): Promise<unknown> {
+  return cachedQuery(RAW_CACHE_KEY, fetchMatchesFile, CACHE_TTL_MS);
+}
+
 async function loadRankedMatches(): Promise<RankedMatchesPayload> {
-  const snapshot = await getRankedSnapshot();
-  return normalizeRankedMatches(snapshot);
+  return normalizeRankedMatches(await getRankedMatchesRaw());
 }
 
 /** Cached rich match list for /matches. Returns null when upstream is unavailable. */
@@ -486,3 +522,4 @@ export async function getRankedMatches(): Promise<RankedMatchesPayload | null> {
 export async function getRankedMatchesOrThrow(): Promise<RankedMatchesPayload> {
   return cachedQuery(CACHE_KEY, loadRankedMatches, CACHE_TTL_MS);
 }
+

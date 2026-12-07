@@ -2,7 +2,6 @@
 
 import { memo, useState } from "react";
 
-import { RANKED_TEAM_LABELS } from "@/lib/leaderboard-stats";
 import { cn } from "@/lib/utils";
 import type { RankedMatchSeries } from "@/types";
 
@@ -65,8 +64,8 @@ export const SeriesGameTabs = memo(function SeriesGameTabs({
               )}
             >
               Game {game.gameNumber}
-              <span className="ml-2 hidden text-xs opacity-80 sm:inline">
-                {game.mapName} · {RANKED_TEAM_LABELS[game.winningTeam]}
+              <span className="ml-2 text-xs opacity-80">
+                {game.mapName} · {game.score[1]}–{game.score[0]}
               </span>
             </button>
           );

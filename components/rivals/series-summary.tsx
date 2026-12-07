@@ -127,7 +127,7 @@ export function SeriesSummary({
         </p>
       </div>
       <p className="text-sm text-muted-foreground">
-        Recorded opposing-team results. A 4v4 shares one team result across every opposing pair.
+        Recorded opposing-team results. A series result is shared by everyone on the other side.
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
         <RecordLine label="Recorded history" record={lifetime} />

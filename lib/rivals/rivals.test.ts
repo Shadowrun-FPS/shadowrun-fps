@@ -1,14 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { normalizeLeaderboard } from "@/lib/leaderboard";
-import { RANKED_PUBLIC_SCHEMA } from "@/types/leaderboard";
+import { assembleRankedFeeds } from "@/lib/leaderboard";
+import {
+  ALL_ROSTER_LABEL,
+  payloadForRoster,
+  seriesMatchesRoster,
+  withAllRosterLabel,
+} from "@/lib/roster-size";
+import { RANKED_LEADERBOARD_SCHEMA, RANKED_MATCHES_SCHEMA } from "@/types/leaderboard";
 import type { RankedPlayerTotals } from "@/types/leaderboard";
 import {
   buildRivalIndex,
   canonicalPairKey,
   mapRecords,
   resultFor,
+  rivalIndexFromPayload,
   seriesRecord,
 } from "@/lib/rivals/pairs";
 import { opponentSummaries, selectFeatured } from "@/lib/rivals/rank";
@@ -188,39 +195,60 @@ describe("encounter rules", () => {
   });
 
   it("does not treat an undeclared winner as a win", () => {
-    const normalized = normalizeLeaderboard({
-      schema: RANKED_PUBLIC_SCHEMA,
-      updatedAt: "2026-11-26T00:00:00.000Z",
-      players: [
-        {
-          id: A,
-          name: "Alpha",
-          elo: 1500,
-          wins: 1,
-          losses: 0,
-          matches: 1,
-          statsMatches: 0,
-          totals: STATS,
-          rank: 1,
-        },
-      ],
-      matches: [
-        {
-          id: "1".repeat(24),
-          finishedAt: "2026-11-20T00:00:00.000Z",
-          map: "Lobby",
-          mode: "Artifact",
-          number: 1,
-          score: [6, 4],
-          winningTeam: 2,
-          players: [
-            { id: A, team: 0, eloBefore: 1500, eloAfter: 1510, eloChange: 10, performanceUsed: false, stats: null, damagePercent: null },
-            { id: B, team: 1, eloBefore: 1500, eloAfter: 1490, eloChange: -10, performanceUsed: false, stats: null, damagePercent: null },
-          ],
-        },
-      ],
-    });
-    assert.equal(normalized.matches[0]?.decisive, false);
+    const normalized = assembleRankedFeeds(
+      {
+        schema: RANKED_LEADERBOARD_SCHEMA,
+        updatedAt: "2026-11-26T00:00:00.000Z",
+        players: [
+          {
+            id: A,
+            name: "Alpha",
+            elo: 1500,
+            wins: 1,
+            losses: 0,
+            matches: 1,
+            statsMatches: 0,
+            totals: STATS,
+            rank: 1,
+          },
+        ],
+        duos: [],
+      },
+      {
+        schema: RANKED_MATCHES_SCHEMA,
+        updatedAt: "2026-11-26T00:00:00.000Z",
+        matches: [
+          {
+            status: "completed",
+            ladder: "team",
+            format: "bo1",
+            id: "1".repeat(24),
+            finishedAt: "2026-11-20T00:00:00.000Z",
+            number: 1,
+            score: [6, 4],
+            winningTeam: 2,
+            players: [
+              { id: A, name: "Alpha", team: 0, eloBefore: 1500, eloAfter: 1510, eloChange: 10, performanceUsed: false },
+              { id: B, name: "Bravo", team: 1, eloBefore: 1500, eloAfter: 1490, eloChange: -10, performanceUsed: false },
+            ],
+            maps: [
+              {
+                map: "Lobby",
+                mode: "Attrition",
+                finishedAt: "2026-11-20T00:00:00.000Z",
+                score: [6, 4],
+                winningTeam: 2,
+                players: [
+                  { id: A, name: "Alpha", team: 0 },
+                  { id: B, name: "Bravo", team: 1 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    );
+    assert.equal(normalized.ladders.team.matches[0]?.decisive, false);
     const index = buildRivalIndex(
       source([oppose("1".repeat(24), "2026-11-20T00:00:00.000Z", null, [6, 4])]),
     );
@@ -229,6 +257,205 @@ describe("encounter rules", () => {
     assert.equal(record.losses, 0);
     assert.equal(record.unresolved, 1);
     assert.equal(record.meetings, 1);
+  });
+});
+
+describe("split ladders", () => {
+  it("counts a best of 3 once, uses map rounds, and keeps race", () => {
+    const mapStats = (kills: number) => ({ ...STATS, kills });
+    const payload = assembleRankedFeeds(
+      {
+        schema: RANKED_LEADERBOARD_SCHEMA,
+        updatedAt: "2026-11-26T00:00:00.000Z",
+        players: [
+          {
+            id: C,
+            name: "Placement",
+            elo: 1600,
+            wins: 0,
+            losses: 0,
+            matches: 0,
+            statsMatches: 0,
+            totals: null,
+            rank: 1,
+            raceMaps: { Dwarf: 0, Elf: 0, Human: 0, Troll: 0 },
+            mapsWithKnownRace: 0,
+          },
+          {
+            id: A,
+            name: "Alpha",
+            elo: 1500,
+            wins: 1,
+            losses: 0,
+            matches: 1,
+            statsMatches: 1,
+            totals: { ...STATS, kills: 16 },
+            rank: 2,
+            raceMaps: { Dwarf: 0, Elf: 2, Human: 0, Troll: 0 },
+            mapsWithKnownRace: 2,
+          },
+        ],
+        duos: [
+          {
+            id: A,
+            name: "Alpha",
+            elo: 1400,
+            wins: 1,
+            losses: 0,
+            matches: 1,
+            statsMatches: 1,
+            totals: STATS,
+            rank: 1,
+            raceMaps: { Dwarf: 0, Elf: 0, Human: 0, Troll: 0 },
+            mapsWithKnownRace: 0,
+          },
+        ],
+      },
+      {
+        schema: RANKED_MATCHES_SCHEMA,
+        updatedAt: "2026-11-26T00:00:00.000Z",
+        matches: [
+          { status: "cancelled", id: "9".repeat(24), ladder: "team", format: "bo1" },
+          {
+            status: "completed",
+            ladder: "team",
+            format: "bo3",
+            id: "1".repeat(24),
+            finishedAt: "2026-11-20T00:00:00.000Z",
+            number: 3,
+            score: [2, 0],
+            winningTeam: 0,
+            players: [
+              {
+                id: A,
+                name: "Alpha",
+                team: 0,
+                eloBefore: 1500,
+                eloAfter: 1520,
+                eloChange: 20,
+                performanceUsed: true,
+                race: "Elf",
+                racesPlayed: [],
+                stats: { ...STATS, kills: 16 },
+              },
+              {
+                id: B,
+                name: "Bravo",
+                team: 1,
+                eloBefore: 1500,
+                eloAfter: 1480,
+                eloChange: -20,
+                performanceUsed: true,
+                race: null,
+                stats: { ...STATS, kills: 8 },
+              },
+            ],
+            maps: [
+              {
+                map: "Power Station",
+                mode: "Attrition",
+                finishedAt: "2026-11-20T00:30:00.000Z",
+                score: [6, 3],
+                winningTeam: 0,
+                players: [
+                  { id: A, name: "Alpha", team: 0, race: "Elf", stats: mapStats(10) },
+                  { id: B, name: "Bravo", team: 1, stats: mapStats(5) },
+                ],
+              },
+              {
+                map: "Lobby",
+                mode: "Attrition",
+                finishedAt: "2026-11-20T01:00:00.000Z",
+                score: [6, 1],
+                winningTeam: 0,
+                players: [
+                  { id: A, name: "Alpha", team: 0, race: "Elf", stats: mapStats(6) },
+                  { id: B, name: "Bravo", team: 1, stats: mapStats(3) },
+                ],
+              },
+            ],
+          },
+          {
+            status: "completed",
+            ladder: "2v2",
+            format: "bo1",
+            id: "2".repeat(24),
+            finishedAt: "2026-11-21T00:00:00.000Z",
+            number: 4,
+            score: [6, 4],
+            winningTeam: 0,
+            players: [
+              { id: A, name: "Alpha", team: 0, eloBefore: 1400, eloAfter: 1410, eloChange: 10, performanceUsed: true, stats: STATS },
+              { id: B, name: "Bravo", team: 1, eloBefore: 1400, eloAfter: 1390, eloChange: -10, performanceUsed: true, stats: STATS },
+            ],
+            maps: [
+              {
+                map: "Lobby (Small)",
+                mode: "Attrition",
+                finishedAt: "2026-11-21T00:00:00.000Z",
+                score: [6, 4],
+                winningTeam: 0,
+                players: [
+                  { id: A, name: "Alpha", team: 0, stats: STATS },
+                  { id: B, name: "Bravo", team: 1, stats: STATS },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    );
+
+    assert.equal(payload.ladders.team.players.length, 1);
+    assert.equal(payload.ladders.team.players[0]?.id, A);
+    assert.equal(payload.ladders.team.players[0]?.rank, 1);
+    assert.equal(payload.ladders.team.players[0]?.raceMaps.Elf, 2);
+    assert.equal(payload.ladders.team.players[0]?.mapsWithKnownRace, 2);
+    assert.equal(payload.ladders.team.players[0]?.peakKills, 10);
+    assert.equal(payload.ladders.team.matches.length, 1);
+    const series = payload.ladders.team.matches[0];
+    assert.equal(series?.format, "bo3");
+    assert.equal(series?.score[0], 2);
+    assert.equal(series?.score[1], 0);
+    assert.equal(series?.rounds, 16);
+    assert.deepEqual(series?.roundScore, [12, 4]);
+    assert.equal(series?.rosterLabel, "1v1");
+    assert.equal(series?.players[0]?.race, "Elf");
+    assert.equal(series?.players[0]?.stats?.kills, 16);
+    assert.equal(series?.players[0]?.mapPeakKills, 10);
+    assert.equal(payload.ladders["2v2"].matches.length, 1);
+
+    const index = rivalIndexFromPayload(payload, "team");
+    const pair = index.seriesByKey.get(`${A}_${B}`);
+    assert.equal(pair?.encounters.length, 1);
+    const performance = rivalPerformance(index.matches, pair?.encounters ?? [], A);
+    assert.equal(performance.versus.meetings, 1);
+    assert.equal(performance.versus.rounds, 16);
+    assert.equal(performance.versus.killsPerRound, 16 / 16);
+
+    assert.deepEqual(withAllRosterLabel(["5v5", "2v2", "4v4"]), [
+      ALL_ROSTER_LABEL,
+      "2v2",
+      "4v4",
+      "5v5",
+    ]);
+    assert.deepEqual(withAllRosterLabel(["2v2"]), ["2v2"]);
+    assert.equal(
+      seriesMatchesRoster({ ladder: "team", rosterLabel: "5v5" }, ALL_ROSTER_LABEL),
+      true,
+    );
+    assert.equal(
+      seriesMatchesRoster({ ladder: "2v2", rosterLabel: "2v2" }, ALL_ROSTER_LABEL),
+      true,
+    );
+
+    const allTeam = payloadForRoster(payload, ALL_ROSTER_LABEL);
+    assert.equal(
+      allTeam.ladders.team.matches.length,
+      payload.ladders.team.matches.length + payload.ladders["2v2"].matches.length,
+    );
+    const allIndex = rivalIndexFromPayload(allTeam, "team");
+    assert.equal(allIndex.seriesByKey.get(`${A}_${B}`)?.encounters.length, 2);
   });
 });
 

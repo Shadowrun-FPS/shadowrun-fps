@@ -1,5 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { Pin } from "lucide-react";
+
+import { useLadderId, useRosterLabel } from "@/components/leaderboard/ladder-switch";
 
 import { ResultPips } from "@/components/rivals/result-pips";
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
@@ -44,6 +48,8 @@ export function RivalCard({
   onTogglePin?: (pairKey: string) => void;
   viewerImage?: string | null;
 }) {
+  const ladder = useLadderId();
+  const rosterLabel = useRosterLabel();
   const opponent = featured ? index.players.get(featured.opponentId) : null;
 
   return (
@@ -99,7 +105,7 @@ export function RivalCard({
           ) : null}
           <div className="mt-4 flex flex-wrap gap-2">
             <Button asChild size="sm">
-              <Link href={rivalryHref(featured.pairKey, viewerId)}>View rivalry</Link>
+              <Link href={rivalryHref(featured.pairKey, viewerId, ladder, rosterLabel)}>View rivalry</Link>
             </Button>
             {onTogglePin ? (
               <Button

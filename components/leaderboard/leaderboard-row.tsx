@@ -2,21 +2,26 @@
 
 import { memo } from "react";
 
+import { RacePortrait } from "@/components/leaderboard/race-portrait";
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
 import { formatElo, formatKd, formatPercent } from "@/lib/leaderboard-stats";
 import { cn } from "@/lib/utils";
-import type { LeaderboardPlayer } from "@/types";
+import type { LeaderboardPlayer, RaceLeaderboardRow, RankedRace } from "@/types";
 
 interface LeaderboardRowProps {
   player: LeaderboardPlayer;
   isHighlighted: boolean;
   onSelect: (playerId: string) => void;
+  raceRow?: RaceLeaderboardRow;
+  race?: RankedRace;
 }
 
 export const LeaderboardRow = memo(function LeaderboardRow({
   player,
   isHighlighted,
   onSelect,
+  raceRow,
+  race,
 }: LeaderboardRowProps) {
   return (
     <button
@@ -28,25 +33,43 @@ export const LeaderboardRow = memo(function LeaderboardRow({
       )}
     >
       <span className="w-8 shrink-0 text-center text-sm font-semibold tabular-nums text-muted-foreground">
-        {player.rank}
+        {raceRow ? raceRow.rank : player.rank}
       </span>
       <span className="min-w-0 flex-1">
         <PlayerIdentity
           name={player.name}
           tier={player.tier}
           nameClassName="font-medium"
+          beforeName={
+            raceRow && race ? <RacePortrait race={race} team={raceRow.team} size={22} /> : null
+          }
         />
         <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
-          {player.wins}–{player.losses} W/L
+          {raceRow
+            ? `${raceRow.maps} maps · ${raceRow.wins}–${raceRow.losses} W/L`
+            : `${player.wins}–${player.losses} W/L`}
         </span>
       </span>
       <span className="shrink-0 text-right">
-        <span className="block text-sm font-semibold tabular-nums">
-          {formatElo(player.elo)} Elo
-        </span>
-        <span className="text-xs tabular-nums text-muted-foreground">
-          {formatPercent(player.winRate)} WR · {formatKd(player.kd)} K/D
-        </span>
+        {raceRow ? (
+          <>
+            <span className="block text-sm font-semibold tabular-nums">
+              {formatPercent(raceRow.winRate)} WR
+            </span>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {formatKd(raceRow.kd)} K/D
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="block text-sm font-semibold tabular-nums">
+              {formatElo(player.elo)} Elo
+            </span>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {formatPercent(player.winRate)} WR · {formatKd(player.kd)} K/D
+            </span>
+          </>
+        )}
       </span>
     </button>
   );

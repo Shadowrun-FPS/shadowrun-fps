@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import RivalsClient from "./rivals-client";
 import { getLeaderboard } from "@/lib/leaderboard";
+import { ladderRoster, parseRankedLadder } from "@/lib/ranked-ladder";
+import { ladderForRoster } from "@/lib/roster-size";
 import { PLAYER_ID_PATTERN } from "@/lib/rivals/config";
 import { ogImages } from "@/lib/og-images";
 import { safeLog } from "@/lib/security";
@@ -20,8 +23,8 @@ function requestedPlayer(value: string | string[] | undefined): string | null {
   return raw.toLowerCase();
 }
 
-function nameFor(data: LeaderboardPayload, playerId: string): string | null {
-  const player = [...data.players, ...(data.unlistedPlayers ?? [])].find(
+function nameFor(data: LeaderboardPayload, playerId: string, ladder: ReturnType<typeof parseRankedLadder>): string | null {
+  const player = ladderRoster(data, ladder).find(
     (entry) => entry.id.toLowerCase() === playerId,
   );
   return player?.name ?? null;
@@ -30,15 +33,19 @@ function nameFor(data: LeaderboardPayload, playerId: string): string | null {
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: Promise<{ player?: string | string[] }>;
+  searchParams: Promise<{ player?: string | string[]; ladder?: string | string[]; roster?: string | string[] }>;
 }): Promise<Metadata> {
   const params = await searchParams;
   const playerId = requestedPlayer(params.player);
+  const rosterParam = Array.isArray(params.roster) ? params.roster[0] : params.roster;
+  const ladder = rosterParam
+    ? ladderForRoster(rosterParam)
+    : parseRankedLadder(Array.isArray(params.ladder) ? params.ladder[0] : params.ladder);
   let name: string | null = null;
   if (playerId) {
     try {
       const data = await getLeaderboard();
-      if (data) name = nameFor(data, playerId);
+      if (data) name = nameFor(data, playerId, ladder);
     } catch (error) {
       safeLog.error("Failed to build rivals metadata:", error);
     }
@@ -118,7 +125,9 @@ export default async function RivalsPage({
       {structuredData().map((schema) => (
         <script key={schema["@type"]} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
       ))}
-      <RivalsClient initialData={data} initialPlayerId={requestedPlayer(params.player)} />
+      <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-muted/50" aria-busy="true" />}>
+        <RivalsClient initialData={data} initialPlayerId={requestedPlayer(params.player)} />
+      </Suspense>
     </div>
   );
 }

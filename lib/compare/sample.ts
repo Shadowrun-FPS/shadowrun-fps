@@ -1,6 +1,7 @@
+import { ladderBoard } from "@/lib/ranked-ladder";
 import { resolveAsOfMs } from "@/lib/rivals/pairs";
 import { DAY_MS, RECENT_WINDOW_MS } from "@/lib/rivals/config";
-import type { LeaderboardMatch, LeaderboardPayload, RankedPlayerTotals } from "@/types/leaderboard";
+import type { LeaderboardMatch, LeaderboardPayload, RankedLadderId, RankedPlayerTotals } from "@/types/leaderboard";
 import type {
   CompareMapRow,
   CompareOutcome,
@@ -20,6 +21,7 @@ interface PreparedMatch {
   finishedAt: string;
   finishedMs: number;
   map: string;
+  maps: string[];
   mode: string;
   rounds: number;
   winningTeam: 0 | 1;
@@ -64,10 +66,8 @@ function emptySample(playerId: string): PlayerSample {
 
 function prepareMatch(match: LeaderboardMatch): PreparedMatch {
   const finishedMs = Date.parse(match.finishedAt);
-  const rounds =
-    Number.isFinite(match.score[0]) && Number.isFinite(match.score[1]) && match.score[0] + match.score[1] > 0
-      ? match.score[0] + match.score[1]
-      : 0;
+  const rounds = match.rounds > 0 ? match.rounds : match.score[0] + match.score[1];
+  const maps = match.maps?.length ? match.maps : [match.map];
   const seats = new Map<string, PreparedSeat>();
   for (const player of match.players) {
     const id = player.id.toLowerCase();
@@ -83,6 +83,7 @@ function prepareMatch(match: LeaderboardMatch): PreparedMatch {
     finishedAt: match.finishedAt,
     finishedMs: Number.isFinite(finishedMs) ? finishedMs : Number.NaN,
     map: match.map,
+    maps,
     mode: match.mode,
     rounds,
     winningTeam: match.winningTeam,
@@ -92,7 +93,10 @@ function prepareMatch(match: LeaderboardMatch): PreparedMatch {
   };
 }
 
-function dedupeMatches(matches: LeaderboardMatch[]): PreparedMatch[] {
+function dedupeMatches(matches: LeaderboardMatch[]): Array<{
+  original: LeaderboardMatch;
+  prepared: PreparedMatch;
+}> {
   const byId = new Map<string, { match: LeaderboardMatch; index: number }>();
   matches.forEach((match, index) => {
     const id = match.id.toLowerCase();
@@ -109,7 +113,10 @@ function dedupeMatches(matches: LeaderboardMatch[]): PreparedMatch[] {
       byId.set(id, { match, index });
     }
   });
-  return [...byId.values()].map((entry) => prepareMatch(entry.match));
+  return [...byId.values()].map((entry) => ({
+    original: entry.match,
+    prepared: prepareMatch(entry.match),
+  }));
 }
 
 function inWindow(match: PreparedMatch, asOfMs: number, window: CompareQuery["window"]): boolean {
@@ -240,20 +247,33 @@ export function listModes(matches: LeaderboardMatch[]): string[] {
 }
 
 export function listMaps(matches: LeaderboardMatch[]): string[] {
-  return [...new Set(matches.map((match) => match.map))].sort((left, right) =>
-    left.localeCompare(right),
-  );
+  const names = new Set<string>();
+  for (const match of matches) {
+    const maps = match.maps?.length ? match.maps : [match.map];
+    for (const map of maps) names.add(map);
+  }
+  return [...names].sort((left, right) => left.localeCompare(right));
 }
 
-export function buildComparison(payload: LeaderboardPayload, query: CompareQuery): ComparisonModel {
-  const prepared = dedupeMatches(payload.matches);
-  const asOfMs = resolveAsOfMs(payload.updatedAt, payload.matches);
-  const maps = [...new Set(prepared.map((match) => match.map))].sort((a, b) => a.localeCompare(b));
-  const modes = [...new Set(prepared.map((match) => match.mode))].sort((a, b) => a.localeCompare(b));
+export function buildComparison(
+  payload: LeaderboardPayload,
+  query: CompareQuery,
+  ladder: RankedLadderId = "team",
+): ComparisonModel {
+  const board = ladderBoard(payload, ladder);
+  const prepared = dedupeMatches(board.matches);
+  const asOfMs = resolveAsOfMs(payload.updatedAt, board.matches);
+  const maps = [...new Set(prepared.flatMap((entry) => entry.prepared.maps))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  const modes = [...new Set(prepared.map((entry) => entry.prepared.mode))].sort((a, b) =>
+    a.localeCompare(b),
+  );
 
-  const filtered = prepared.filter((match) => {
+  const filtered = prepared.filter((entry) => {
+    const match = entry.prepared;
     if (!inWindow(match, asOfMs, query.window)) return false;
-    if (query.map && match.map !== query.map) return false;
+    if (query.map && !match.maps.includes(query.map) && match.map !== query.map) return false;
     if (query.mode && match.mode !== query.mode) return false;
     return true;
   });
@@ -261,7 +281,7 @@ export function buildComparison(payload: LeaderboardPayload, query: CompareQuery
   const shared =
     query.playerIds.length === 0
       ? []
-      : filtered.filter((match) => query.playerIds.every((id) => match.seats.has(id)));
+      : filtered.filter((entry) => query.playerIds.every((id) => entry.prepared.seats.has(id)));
   const pool = query.scope === "shared" ? shared : filtered;
 
   return {
@@ -270,6 +290,12 @@ export function buildComparison(payload: LeaderboardPayload, query: CompareQuery
     modes,
     sharedMatchCount: shared.length,
     emptyShared: query.scope === "shared" && query.playerIds.length >= 2 && shared.length === 0,
-    players: query.playerIds.map((playerId) => samplePlayer(playerId, pool)),
+    matches: pool.map((entry) => entry.original),
+    players: query.playerIds.map((playerId) =>
+      samplePlayer(
+        playerId,
+        pool.map((entry) => entry.prepared),
+      ),
+    ),
   };
 }

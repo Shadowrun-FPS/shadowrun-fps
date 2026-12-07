@@ -73,8 +73,8 @@ function finish(rates: ReturnType<typeof emptyRates>): PerformanceRates {
   };
 }
 
-function roundsPlayed(score: [number, number]): number {
-  return score[0] + score[1];
+function roundsPlayed(encounter: { rounds: number; score: [number, number] }): number {
+  return encounter.rounds > 0 ? encounter.rounds : encounter.score[0] + encounter.score[1];
 }
 
 export function rivalPerformance(
@@ -88,7 +88,7 @@ export function rivalPerformance(
 
   for (const encounter of encounters) {
     const seat = encounter.seats.find((entry) => entry.id === playerId);
-    addStats(versus, seat?.stats ?? null, roundsPlayed(encounter.score));
+    addStats(versus, seat?.stats ?? null, roundsPlayed(encounter));
   }
 
   for (const match of matches) {
@@ -96,7 +96,10 @@ export function rivalPerformance(
     if (versusIds.has(matchId)) continue;
     const seat = match.players.find((player) => player.id.toLowerCase() === playerId);
     if (!seat) continue;
-    addStats(other, seat.stats, roundsPlayed(match.score));
+    addStats(other, seat.stats, roundsPlayed({
+      rounds: match.rounds ?? match.score[0] + match.score[1],
+      score: match.score,
+    }));
   }
 
   return { versus: finish(versus), other: finish(other) };

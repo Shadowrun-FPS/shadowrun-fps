@@ -52,6 +52,7 @@ export const DEFAULT_LEADERBOARD_FILTERS: LeaderboardFilters = {
   query: "",
   minMatches: 1,
   tier: "all",
+  race: "all",
 };
 
 export const DEFAULT_LEADERBOARD_SORT: LeaderboardSort = {
@@ -202,6 +203,8 @@ function comparePlayers(
       return numericOrLast(first.winRate) - numericOrLast(second.winRate);
     case "kd":
       return numericOrLast(first.kd) - numericOrLast(second.kd);
+    case "maps":
+      return 0;
     default:
       return first.rank - second.rank;
   }
@@ -382,10 +385,10 @@ function seasonFormByPlayer(
       if (!current) {
         form.set(seat.id, {
           games: 1,
-          wins: seat.team === match.winningTeam ? 1 : 0,
+          wins: match.decisive && seat.team === match.winningTeam ? 1 : 0,
           firstElo: seat.eloBefore,
-          peakKills: seat.stats?.kills ?? null,
-          peakBonus: seat.stats?.scoreboardBonus ?? null,
+          peakKills: seat.mapPeakKills ?? seat.stats?.kills ?? null,
+          peakBonus: seat.mapPeakBonus ?? seat.stats?.scoreboardBonus ?? null,
           statsGames: seat.stats ? 1 : 0,
           kills: seat.stats?.kills ?? 0,
           deaths: seat.stats?.deaths ?? 0,
@@ -396,21 +399,20 @@ function seasonFormByPlayer(
       }
 
       current.games += 1;
-      if (seat.team === match.winningTeam) current.wins += 1;
+      if (match.decisive && seat.team === match.winningTeam) current.wins += 1;
       if (seat.stats) {
         current.statsGames += 1;
         current.kills += seat.stats.kills;
         current.deaths += seat.stats.deaths;
         current.bonusTotal += seat.stats.scoreboardBonus;
         current.resurrects += seat.stats.resurrects;
-        if (current.peakKills == null || seat.stats.kills > current.peakKills) {
-          current.peakKills = seat.stats.kills;
+        const peakKills = seat.mapPeakKills ?? seat.stats.kills;
+        const peakBonus = seat.mapPeakBonus ?? seat.stats.scoreboardBonus;
+        if (current.peakKills == null || peakKills > current.peakKills) {
+          current.peakKills = peakKills;
         }
-        if (
-          current.peakBonus == null ||
-          seat.stats.scoreboardBonus > current.peakBonus
-        ) {
-          current.peakBonus = seat.stats.scoreboardBonus;
+        if (current.peakBonus == null || peakBonus > current.peakBonus) {
+          current.peakBonus = peakBonus;
         }
       }
     }
@@ -743,6 +745,6 @@ export function didPlayerWin(
   playerId: string,
 ): boolean | null {
   const player = match.players.find((entry) => entry.id === playerId);
-  if (!player) return null;
+  if (!player || !match.decisive) return null;
   return player.team === match.winningTeam;
 }

@@ -1,4 +1,12 @@
-export const RANKED_PUBLIC_SCHEMA = "shadowrun.ranked.public.v1";
+export const RANKED_LEADERBOARD_SCHEMA = "shadowrun.ranked.leaderboard.v2";
+export const RANKED_MATCHES_SCHEMA = "shadowrun.ranked.matches.v2";
+
+export type RankedLadderId = "team" | "2v2";
+export type RankedMatchFormat = "bo1" | "bo3";
+
+export const RANKED_RACES = ["Dwarf", "Elf", "Human", "Troll"] as const;
+export type RankedRace = (typeof RANKED_RACES)[number];
+export type RaceMapCounts = Record<RankedRace, number>;
 
 export interface RankedPlayerTotals {
   artifactPickups: number;
@@ -42,9 +50,13 @@ export interface LeaderboardPlayer {
   avgBonus: number | null;
   /**
    * Snapshot match bonus / rounds played with stats.
-   * Rounds come from match score totals (first to 6).
+   * Rounds are the sum of map round totals, not a series score.
    */
   avgBonusPerRound: number | null;
+  /** Maps played on each race. Zero until the export records race. */
+  raceMaps: RaceMapCounts;
+  /** Maps whose race was known. Race counts stay hidden at 0. */
+  mapsWithKnownRace: number;
   /**
    * Worst single-match friendly-fire money in the snapshot
    * (most negative seating with combat stats).
@@ -104,15 +116,38 @@ export interface LeaderboardMatchPlayer {
    * Null when the scoreboard did not record it.
    */
   damagePercent: number | null;
+  /** Race for this series when the export sent one. */
+  race: string | null;
+  /** Highest kills on a single map in this series. */
+  mapPeakKills: number | null;
+  /** Highest scoreboard bonus on a single map in this series. */
+  mapPeakBonus: number | null;
+  /** Most negative friendly-fire total on a single map in this series. */
+  mapPeakFriendlyFire: number | null;
 }
 
 export interface LeaderboardMatch {
   id: string;
   finishedAt: string;
+  /** Display label. A best of 3 joins the map names. */
   map: string;
+  /** Individual map names, used by filters. */
+  maps: string[];
   mode: string;
   number: number;
+  /**
+   * Score shown in history. Best-of-1 is the round score.
+   * Best-of-3 is games won, such as 2–0.
+   */
   score: [number, number];
+  /** Round score summed across maps. Close games use this, not `score`. */
+  roundScore: [number, number];
+  /** Sum of both teams' rounds across maps. */
+  rounds: number;
+  ladder: RankedLadderId;
+  format: RankedMatchFormat;
+  /** Roster label such as 4v4 or 2v2. */
+  rosterLabel: string;
   winningTeam: RankedTeamId;
   /**
    * True only when the export named team 0 or 1 and that side's score is
@@ -123,9 +158,50 @@ export interface LeaderboardMatch {
   players: LeaderboardMatchPlayer[];
 }
 
-export interface LeaderboardPayload {
-  schema: string;
-  updatedAt: string;
+/** Per-race record built from series that named that race. */
+export interface RaceBreakdown {
+  race: RankedRace;
+  /** Side from the player's most recent series of this race. */
+  team: RankedTeamId;
+  /** Series that recorded this race. */
+  maps: number;
+  wins: number;
+  losses: number;
+  /** Wins / decisive series. Null when none of those series had a winner. */
+  winRate: number | null;
+  kd: number | null;
+  accuracy: number | null;
+  avgKills: number | null;
+  peakKills: number | null;
+  avgBonus: number | null;
+  peakBonus: number | null;
+  /** Scoreboard bonus / rounds, using the same round total as the career stat. */
+  avgBonusPerRound: number | null;
+  /** Sum of friendly-fire money. Null when the race has no combat card. */
+  friendlyFire: number | null;
+  peakFriendlyFire: number | null;
+  /** Sum of resurrects. Null when the race has no combat card. */
+  resurrects: number | null;
+  avgResurrects: number | null;
+  matches: LeaderboardMatch[];
+}
+
+/** One public player, ranked by their record on a single race. */
+export interface RaceLeaderboardRow {
+  player: LeaderboardPlayer;
+  /** Standing by maps, then win rate, then K/D. */
+  rank: number;
+  maps: number;
+  wins: number;
+  losses: number;
+  winRate: number | null;
+  kd: number | null;
+  /** Side from the player's newest series of this race. */
+  team: RankedTeamId;
+}
+
+/** One ladder's public standings and the slim series history that belongs to it. */
+export interface RankedLadderBoard {
   /** Public standings only. Excluded players are not listed here. */
   players: LeaderboardPlayer[];
   /**
@@ -136,13 +212,20 @@ export interface LeaderboardPayload {
   matches: LeaderboardMatch[];
 }
 
+export interface LeaderboardPayload {
+  schema: string;
+  updatedAt: string;
+  ladders: Record<RankedLadderId, RankedLadderBoard>;
+}
+
 export type LeaderboardSortKey =
   | "rank"
   | "elo"
   | "wins"
   | "winRate"
   | "kd"
-  | "matches";
+  | "matches"
+  | "maps";
 
 export type LeaderboardSortDirection = "asc" | "desc";
 
@@ -156,4 +239,6 @@ export interface LeaderboardFilters {
   /** Inclusive minimum career matches. 0 shows placement players. */
   minMatches: number;
   tier: LeaderboardRankTier | "all";
+  /** Public race standing. All keeps the career Elo list. */
+  race: RankedRace | "all";
 }

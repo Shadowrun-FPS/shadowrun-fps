@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 
 import RivalryClient from "./rivalry-client";
 import { getLeaderboard } from "@/lib/leaderboard";
+import { ladderRoster, parseRankedLadder } from "@/lib/ranked-ladder";
+import { DEFAULT_ROSTER_LABEL, ladderForRoster } from "@/lib/roster-size";
 import { PLAYER_ID_PATTERN } from "@/lib/rivals/config";
 import { parsePairParam } from "@/lib/rivals/pairs";
 import { ogImages } from "@/lib/og-images";
@@ -21,9 +24,13 @@ function requestedPlayer(value: string | string[] | undefined): string | null {
   return raw.toLowerCase();
 }
 
-function namesFor(data: LeaderboardPayload, playerIds: [string, string]): string[] {
+function namesFor(
+  data: LeaderboardPayload,
+  playerIds: [string, string],
+  ladder: ReturnType<typeof parseRankedLadder>,
+): string[] {
   const byId = new Map(
-    [...data.players, ...(data.unlistedPlayers ?? [])].map((player) => [player.id.toLowerCase(), player.name]),
+    ladderRoster(data, ladder).map((player) => [player.id.toLowerCase(), player.name]),
   );
   return playerIds.flatMap((id) => {
     const name = byId.get(id);
@@ -36,7 +43,7 @@ export async function generateMetadata({
   searchParams,
 }: {
   params: Promise<{ pair: string }>;
-  searchParams: Promise<{ player?: string | string[] }>;
+  searchParams: Promise<{ player?: string | string[]; ladder?: string | string[]; roster?: string | string[] }>;
 }): Promise<Metadata> {
   const [{ pair }, query] = await Promise.all([params, searchParams]);
   const parsed = parsePairParam(pair);
@@ -45,7 +52,13 @@ export async function generateMetadata({
   if (parsed) {
     try {
       const data = await getLeaderboard();
-      if (data) names = namesFor(data, parsed.playerIds);
+      if (data) {
+        const rosterParam = Array.isArray(query.roster) ? query.roster[0] : query.roster;
+        const ladder = rosterParam
+          ? ladderForRoster(rosterParam)
+          : parseRankedLadder(Array.isArray(query.ladder) ? query.ladder[0] : query.ladder);
+        names = namesFor(data, parsed.playerIds, ladder);
+      }
     } catch (error) {
       safeLog.error("Failed to build rivalry metadata:", error);
     }
@@ -116,16 +129,24 @@ export default async function RivalryPage({
   searchParams,
 }: {
   params: Promise<{ pair: string }>;
-  searchParams: Promise<{ player?: string | string[] }>;
+  searchParams: Promise<{ player?: string | string[]; ladder?: string | string[]; roster?: string | string[] }>;
 }) {
   const [{ pair }, query] = await Promise.all([params, searchParams]);
   const parsed = parsePairParam(pair);
   if (!parsed) notFound();
 
   const playerId = requestedPlayer(query.player);
+  const rosterParam = Array.isArray(query.roster) ? query.roster[0] : query.roster;
+  const ladder = rosterParam
+    ? ladderForRoster(rosterParam)
+    : parseRankedLadder(Array.isArray(query.ladder) ? query.ladder[0] : query.ladder);
   if (pair !== parsed.key) {
-    const suffix = playerId ? `?player=${playerId}` : "";
-    redirect(`/leaderboard/rivals/${parsed.key}${suffix}`);
+    const params = new URLSearchParams();
+    if (playerId) params.set("player", playerId);
+    if (rosterParam && rosterParam !== DEFAULT_ROSTER_LABEL) params.set("roster", rosterParam);
+    else if (ladder === "2v2") params.set("ladder", ladder);
+    const suffix = params.toString();
+    redirect(`/leaderboard/rivals/${parsed.key}${suffix ? `?${suffix}` : ""}`);
   }
 
   let data = null;
@@ -135,7 +156,7 @@ export default async function RivalryPage({
     safeLog.error("Failed to load rivalry:", error);
   }
 
-  const names = data ? namesFor(data, parsed.playerIds) : [];
+  const names = data ? namesFor(data, parsed.playerIds, ladder) : [];
   const pageName = names.length === 2 ? `${names[0]} vs ${names[1]}` : "Rivalry";
 
   return (
@@ -143,12 +164,14 @@ export default async function RivalryPage({
       {structuredData(`${RIVALS_PATH}/${parsed.key}`, pageName).map((schema) => (
         <script key={schema["@type"]} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
       ))}
+      <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-muted/50" aria-busy="true" />}>
       <RivalryClient
         initialData={data}
         pairKey={parsed.key}
         playerIds={parsed.playerIds}
         initialPlayerId={playerId}
       />
+      </Suspense>
     </div>
   );
 }

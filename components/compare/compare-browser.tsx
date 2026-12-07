@@ -5,9 +5,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Link2, RefreshCw, X } from "lucide-react";
 
 import { MapBreakdown } from "@/components/compare/map-breakdown";
+import { CompareRaceBreakdown } from "@/components/compare/race-breakdown";
 import { MatchEvidence } from "@/components/compare/match-evidence";
 import { ComparisonTable } from "@/components/compare/metric-list";
 import { RecentForm } from "@/components/compare/recent-form";
+import { RankedLadderScope } from "@/components/leaderboard/ladder-switch";
+import { RosterSizeSwitch, useRosterSelection } from "@/components/matches/roster-size-switch";
 import { PlayerNameSearch } from "@/components/leaderboard/player-name-search";
 import { PlayerSheet } from "@/components/leaderboard/player-sheet";
 import { Button } from "@/components/ui/button";
@@ -26,6 +29,9 @@ import {
   queriesEqual,
 } from "@/lib/compare/query";
 import { buildComparison, listMaps, listModes } from "@/lib/compare/sample";
+import { raceBoardsForPlayers } from "@/lib/player-race";
+import { ladderRoster } from "@/lib/ranked-ladder";
+import { payloadForRoster, postedLeaderboardRosters } from "@/lib/roster-size";
 import { cn } from "@/lib/utils";
 import type { CompareQuery, CompareScope, CompareWindow } from "@/types/compare";
 import type { LeaderboardPayload } from "@/types";
@@ -50,18 +56,22 @@ export function CompareBrowser({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
+  const rosterLabels = useMemo(() => postedLeaderboardRosters(data), [data]);
+  const { roster, setRoster, ladder } = useRosterSelection(rosterLabels);
   const [query, setQuery] = useState(initialQuery);
   const [searchValue, setSearchValue] = useState("");
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
 
-  const roster = useMemo(
-    () => [...data.players, ...(data.unlistedPlayers ?? [])],
-    [data.players, data.unlistedPlayers],
+  const scoped = useMemo(
+    () => (roster ? payloadForRoster(data, roster) : data),
+    [data, roster],
   );
-  const byId = useMemo(() => new Map(roster.map((player) => [player.id, player])), [roster]);
-  const names = useMemo(() => new Map(roster.map((player) => [player.id, player.name])), [roster]);
-  const modes = useMemo(() => listModes(data.matches), [data.matches]);
-  const maps = useMemo(() => listMaps(data.matches), [data.matches]);
+  const players = useMemo(() => ladderRoster(scoped, ladder), [ladder, scoped]);
+  const matches = scoped.ladders[ladder].matches;
+  const byId = useMemo(() => new Map(players.map((player) => [player.id, player])), [players]);
+  const names = useMemo(() => new Map(players.map((player) => [player.id, player.name])), [players]);
+  const modes = useMemo(() => listModes(matches), [matches]);
+  const maps = useMemo(() => listMaps(matches), [matches]);
   const searchKey = searchParams.toString();
 
   useEffect(() => {
@@ -73,19 +83,23 @@ export function CompareBrowser({
         mode: searchParams.get("mode"),
         scope: searchParams.get("scope"),
       },
-      { playerIds: new Set(roster.map((player) => player.id)), maps: new Set(maps), modes },
+      { playerIds: new Set(players.map((player) => player.id)), maps: new Set(maps), modes },
     );
     setQuery((current) => (queriesEqual(current, parsed) ? current : parsed));
-  }, [maps, modes, roster, searchKey, searchParams]);
+  }, [maps, modes, players, searchKey, searchParams]);
 
   useEffect(() => {
-    const href = compareHref(query);
+    const href = compareHref(query, ladder, roster);
     const current = `${window.location.pathname}${window.location.search}`;
     if (current !== href) router.replace(href, { scroll: false });
-  }, [query, router]);
+  }, [ladder, query, roster, router]);
 
-  const model = useMemo(() => buildComparison(data, query), [data, query]);
+  const model = useMemo(() => buildComparison(scoped, query, ladder), [ladder, query, scoped]);
   const rows = useMemo(() => buildMetricRows(model.players), [model.players]);
+  const raceBoards = useMemo(
+    () => raceBoardsForPlayers(model.matches, query.playerIds),
+    [model.matches, query.playerIds],
+  );
   const coverageNote = useMemo(() => statCoverageNote(model.players, names), [model.players, names]);
   const people = useMemo(
     () =>
@@ -99,7 +113,7 @@ export function CompareBrowser({
   const filterCount = activeFilterCount(query);
   const atLimit = query.playerIds.length >= MAX_COMPARE_PLAYERS;
 
-  const selectable = roster.filter((player) => !query.playerIds.includes(player.id));
+  const selectable = players.filter((player) => !query.playerIds.includes(player.id));
 
   const updateFilters = (partial: Partial<CompareQuery>) => {
     setQuery((current) => ({ ...current, ...partial }));
@@ -126,7 +140,7 @@ export function CompareBrowser({
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}${compareHref(query)}`);
+      await navigator.clipboard.writeText(`${window.location.origin}${compareHref(query, ladder, roster)}`);
       toast({ title: "Link copied" });
     } catch {
       toast({ title: "Could not copy the link", variant: "destructive" });
@@ -134,25 +148,29 @@ export function CompareBrowser({
   };
 
   return (
+    <RankedLadderScope ladder={ladder} roster={roster ?? undefined}>
     <div className="min-w-0 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
-          Updated <LocalDateTime iso={data.updatedAt} />
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" onClick={() => void copyLink()}>
-            <Link2 aria-hidden="true" size={14} style={{ width: 14, height: 14 }} />
-            Copy link
-          </Button>
-          <Button type="button" size="sm" variant="outline" onClick={onRefresh} disabled={isRefreshing}>
-            <RefreshCw
-              aria-hidden="true"
-              size={12}
-              style={{ width: 12, height: 12 }}
-              className={cn(isRefreshing && "animate-spin motion-reduce:animate-none")}
-            />
-            Refresh
-          </Button>
+      <div className="flex items-start justify-between gap-3">
+        <RosterSizeSwitch labels={rosterLabels} value={roster} onChange={setRoster} />
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => void copyLink()}>
+              <Link2 aria-hidden="true" size={14} style={{ width: 14, height: 14 }} />
+              Copy link
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={onRefresh} disabled={isRefreshing}>
+              <RefreshCw
+                aria-hidden="true"
+                size={12}
+                style={{ width: 12, height: 12 }}
+                className={cn(isRefreshing && "animate-spin motion-reduce:animate-none")}
+              />
+              Refresh
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Updated <LocalDateTime iso={data.updatedAt} />
+          </p>
         </div>
       </div>
 
@@ -314,6 +332,12 @@ export function CompareBrowser({
         <>
           <ComparisonTable rows={rows} people={people} onSelectPlayer={openPlayer} />
           {coverageNote ? <p className="text-xs text-muted-foreground">{coverageNote}</p> : null}
+          <CompareRaceBreakdown
+            boards={raceBoards}
+            playerIds={query.playerIds}
+            names={names}
+            onSelectPlayer={openPlayer}
+          />
           <RecentForm players={model.players} names={names} scope={query.scope} />
           <MapBreakdown players={model.players} names={names} onSelectPlayer={openPlayer} />
           <MatchEvidence players={model.players} names={names} scope={query.scope} />
@@ -322,11 +346,12 @@ export function CompareBrowser({
 
       <PlayerSheet
         player={selectedPlayer}
-        players={roster}
-        matches={data.matches}
+        players={players}
+        matches={matches}
+        history={data}
         open={selectedPlayerId !== null}
         showRank={
-          selectedPlayer ? !data.unlistedPlayers?.some((player) => player.id === selectedPlayer.id) : true
+          selectedPlayer ? !scoped.ladders[ladder].unlistedPlayers.some((player) => player.id === selectedPlayer.id) : true
         }
         showCompareLink={false}
         onOpenChange={(open) => {
@@ -334,6 +359,7 @@ export function CompareBrowser({
         }}
       />
     </div>
+    </RankedLadderScope>
   );
 }
 

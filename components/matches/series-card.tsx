@@ -8,6 +8,7 @@ import { ChevronDown, Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { RANKED_TEAM_LABELS } from "@/lib/leaderboard-stats";
+import { ladderLabel } from "@/lib/ranked-ladder";
 import { formatMatchDateTime } from "@/lib/match-date";
 import { cn } from "@/lib/utils";
 import type { RankedMatchGame, RankedMatchSeries, RankedTeamId } from "@/types";
@@ -70,6 +71,11 @@ export const SeriesCard = memo(function SeriesCard({
   const detailsId = `series-details-${series.id}`;
   const isSeries = series.format === "bo3";
   const leadGame = series.games[0];
+  const ladderName = ladderLabel(series.ladder);
+  const sizeLabel =
+    ladderName.toLowerCase() === series.rosterLabel.toLowerCase()
+      ? series.rosterLabel
+      : `${ladderName} · ${series.rosterLabel}`;
   const lineageScore = isSeries
     ? series.seriesScore[1]
     : (leadGame?.score[1] ?? 0);
@@ -98,7 +104,9 @@ export const SeriesCard = memo(function SeriesCard({
           <div className="text-xs text-muted-foreground">
             {formatMatchDateTime(series.playedAt)}
             {" · "}
-            {isSeries ? "Ranked Best of 3" : (leadGame?.mode ?? "Ranked")}
+            {sizeLabel}
+            {" · "}
+            {isSeries ? "Best of 3" : (leadGame?.mode ?? "Ranked")}
             {!isSeries && leadGame?.rankedNumber
               ? ` · #${leadGame.rankedNumber}`
               : ""}

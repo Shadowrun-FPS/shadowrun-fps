@@ -1,8 +1,13 @@
-import type { RankedTeamId } from "./leaderboard";
+import type {
+  RankedLadderId,
+  RankedMatchFormat,
+  RankedPlayerTotals,
+  RankedTeamId,
+} from "./leaderboard";
 import type { RankedPlayerScoreboard } from "./ranked-scoreboard";
 
-/** One ranked game, alone or inside a best-of-three series. */
-export type MatchFormat = "single" | "bo3";
+/** One ranked series, best of 1 or best of 3. */
+export type MatchFormat = RankedMatchFormat;
 
 export interface MatchScoreboardPlayer {
   id: string;
@@ -19,6 +24,10 @@ export interface MatchScoreboardPlayer {
   /** False when the export has Elo but no end-game scoreboard. */
   performanceUsed: boolean;
   scoreboard: RankedPlayerScoreboard | null;
+  /** Combat totals for this map. Used for per-map peaks. */
+  stats: RankedPlayerTotals | null;
+  /** Race played on this map, when the export sent one. */
+  race: string | null;
 }
 
 export interface RankedMatchGame {
@@ -38,19 +47,38 @@ export interface RankedMatchGame {
   players: MatchScoreboardPlayer[];
 }
 
+/** Series-level player used for Elo, aggregate stats, and the slim history row. */
+export interface RankedSeriesPlayer {
+  id: string;
+  name: string;
+  team: RankedTeamId;
+  eloBefore: number;
+  eloAfter: number;
+  eloChange: number | null;
+  performanceUsed: boolean;
+  stats: RankedPlayerTotals | null;
+  damagePercent: number | null;
+  race: string | null;
+}
+
 /**
  * Browse unit for /matches.
- * The current export has no series id, so each game is a `single` series.
- * Matches that share `seriesId` (or an explicit bo3 format) group here.
+ * One completed export row is one series.
  */
 export interface RankedMatchSeries {
   id: string;
   format: MatchFormat;
+  ladder: RankedLadderId;
+  /** Roster label such as 4v4 or 2v2. */
+  rosterLabel: string;
+  /** Monotonic match number from the ranked export, when present. */
+  number: number;
   playedAt: string;
   games: RankedMatchGame[];
-  /** Games won by team 0 and team 1. A single is 1-0 or 0-1. */
+  /** Games won by team 0 and team 1. A best of 1 is 1-0 or 0-1. */
   seriesScore: [number, number];
   winner: RankedTeamId | null;
+  roster: RankedSeriesPlayer[];
 }
 
 export interface RankedMatchesPayload {

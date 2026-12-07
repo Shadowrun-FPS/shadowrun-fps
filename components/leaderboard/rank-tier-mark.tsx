@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import Image from "next/image";
 
 import {
@@ -46,6 +46,8 @@ interface PlayerIdentityProps {
   nameClassName?: string;
   className?: string;
   markSize?: number;
+  /** Sits after the tier mark and before the name. */
+  beforeName?: ReactNode;
 }
 
 export const PlayerIdentity = memo(function PlayerIdentity({
@@ -54,10 +56,12 @@ export const PlayerIdentity = memo(function PlayerIdentity({
   nameClassName,
   className,
   markSize = 24,
+  beforeName,
 }: PlayerIdentityProps) {
   return (
     <span className={cn("flex min-w-0 items-center gap-2", className)}>
       {tier ? <RankTierMark tier={tier} size={markSize} /> : null}
+      {beforeName}
       <span className={cn("min-w-0 truncate", nameClassName)}>{name}</span>
     </span>
   );

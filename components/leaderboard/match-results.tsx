@@ -3,6 +3,7 @@
 import { memo } from "react";
 
 import { EloChange } from "@/components/leaderboard/elo-change";
+import { RaceHeadshot, RaceName } from "@/components/leaderboard/race-mark";
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
 import {
   RANKED_TEAM_LABELS,
@@ -43,6 +44,7 @@ interface MatchTeamPanelProps {
   won: boolean;
   isFocusedTeam: boolean;
   showPerspective: boolean;
+  perspectiveLabel: string | null;
   players: LeaderboardMatchPlayer[];
   focusedPlayerId?: string;
   playerById: Map<string, LeaderboardPlayer>;
@@ -67,12 +69,18 @@ const MatchPlayerRow = memo(function MatchPlayerRow({
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <PlayerIdentity
-          name={player.name}
-          tier={standing?.tier}
-          markSize={20}
-          nameClassName="text-sm font-medium"
-        />
+        <span className="flex min-w-0 items-center gap-2">
+          <PlayerIdentity
+            name={player.name}
+            tier={standing?.tier}
+            markSize={20}
+            nameClassName="text-sm font-medium"
+            beforeName={
+              player.race ? <RaceHeadshot race={player.race} team={player.team} size={20} /> : null
+            }
+          />
+          {player.race ? <RaceName race={player.race} /> : null}
+        </span>
         <EloChange change={player.eloChange} className="text-sm" />
       </div>
       {stats ? (
@@ -94,6 +102,7 @@ const MatchTeamPanel = memo(function MatchTeamPanel({
   won,
   isFocusedTeam,
   showPerspective,
+  perspectiveLabel,
   players,
   focusedPlayerId,
   playerById,
@@ -116,9 +125,9 @@ const MatchTeamPanel = memo(function MatchTeamPanel({
               Lost
             </span>
           ) : null}
-          {showPerspective && isFocusedTeam ? (
+          {showPerspective && isFocusedTeam && perspectiveLabel ? (
             <span className="text-xs font-medium text-muted-foreground">
-              Your team
+              {perspectiveLabel}
             </span>
           ) : null}
         </h4>
@@ -162,6 +171,9 @@ export const MatchResults = memo(function MatchResults({
   const rightTeam = getOpposingTeam(leftTeam);
   const leftWon = leftTeam === winner;
   const showPerspective = focusedTeam != null;
+  const focusedName =
+    match.players.find((player) => player.id === focusedPlayerId)?.name ?? null;
+  const perspectiveLabel = focusedName ? `${focusedName}'s team` : "This player's team";
 
   return (
     <div className="space-y-4">
@@ -176,11 +188,16 @@ export const MatchResults = memo(function MatchResults({
           </span>
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
-          {showPerspective
-            ? leftWon
-              ? "Your team won · first to 6"
-              : "Your team lost · first to 6"
-            : `${RANKED_TEAM_LABELS[winner]} won · first to 6`}
+          {!match.decisive
+            ? "No winner recorded"
+            : showPerspective
+              ? `${perspectiveLabel} ${leftWon ? "won" : "lost"}`
+              : `${RANKED_TEAM_LABELS[winner]} won`}
+          {match.format === "bo3"
+            ? " · Best of 3"
+            : match.rosterLabel
+              ? ` · ${match.rosterLabel}`
+              : ""}
         </p>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
@@ -190,6 +207,7 @@ export const MatchResults = memo(function MatchResults({
           won={leftWon}
           isFocusedTeam={focusedTeam === leftTeam}
           showPerspective={showPerspective}
+          perspectiveLabel={perspectiveLabel}
           players={match.players.filter((player) => player.team === leftTeam)}
           focusedPlayerId={focusedPlayerId}
           playerById={playerById}
@@ -200,6 +218,7 @@ export const MatchResults = memo(function MatchResults({
           won={!leftWon}
           isFocusedTeam={false}
           showPerspective={showPerspective}
+          perspectiveLabel={perspectiveLabel}
           players={match.players.filter((player) => player.team === rightTeam)}
           focusedPlayerId={focusedPlayerId}
           playerById={playerById}

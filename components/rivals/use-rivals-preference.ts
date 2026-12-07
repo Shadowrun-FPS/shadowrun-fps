@@ -28,9 +28,23 @@ function discordNames(user: { nickname?: string | null; name?: string | null } |
   return [user?.nickname, user?.name];
 }
 
+function knownPlayerId(value: string | null | undefined, players: NamedPlayer[]): string | null {
+  if (!value || !PLAYER_ID_PATTERN.test(value)) return null;
+  const id = value.toLowerCase();
+  return players.some((player) => player.id === id) ? id : null;
+}
+
+function preferenceWithPlayer(playerId: string | null): RivalsPreference {
+  return playerId
+    ? { ...emptyRivalsPreference(), selectedPlayerId: playerId }
+    : emptyRivalsPreference();
+}
+
 export function useRivalsPreference(players: NamedPlayer[], urlPlayerId: string | null) {
   const { data: session, status } = useSession();
-  const [preference, setPreference] = useState<RivalsPreference>(emptyRivalsPreference);
+  const [preference, setPreference] = useState<RivalsPreference>(() =>
+    preferenceWithPlayer(knownPlayerId(urlPlayerId, players)),
+  );
   const [hydrated, setHydrated] = useState(false);
   const [discordMatched, setDiscordMatched] = useState(false);
   const baselines = useRef<Record<string, SeenSnapshot | null>>({});
@@ -38,6 +52,7 @@ export function useRivalsPreference(players: NamedPlayer[], urlPlayerId: string 
   const playersRef = useRef(players);
   const sessionRef = useRef(session);
   const urlPlayerRef = useRef(urlPlayerId);
+  const appliedUrlPlayer = useRef<string | null>(knownPlayerId(urlPlayerId, players));
   const started = useRef(false);
   playersRef.current = players;
   sessionRef.current = session;
@@ -66,13 +81,9 @@ export function useRivalsPreference(players: NamedPlayer[], urlPlayerId: string 
 
       let next = mergeRivalsPreferences(local, account);
 
-      const requestedId = urlPlayerRef.current;
-      const requested =
-        requestedId && PLAYER_ID_PATTERN.test(requestedId)
-          ? requestedId.toLowerCase()
-          : null;
+      const requested = knownPlayerId(urlPlayerRef.current, playersRef.current);
       let matched = false;
-      if (requested && playersRef.current.some((player) => player.id === requested)) {
+      if (requested) {
         next = { ...next, selectedPlayerId: requested };
       } else if (status === "authenticated") {
         const match = uniquePlayerByNames(
@@ -98,6 +109,17 @@ export function useRivalsPreference(players: NamedPlayer[], urlPlayerId: string 
       cancelled = true;
     };
   }, [status]);
+
+  useEffect(() => {
+    const requested = knownPlayerId(urlPlayerId, players);
+    if (!requested || appliedUrlPlayer.current === requested) return;
+    appliedUrlPlayer.current = requested;
+    setPreference((current) =>
+      current.selectedPlayerId === requested
+        ? current
+        : { ...current, selectedPlayerId: requested },
+    );
+  }, [players, urlPlayerId]);
 
   useEffect(() => {
     if (!hydrated || status !== "authenticated") return;

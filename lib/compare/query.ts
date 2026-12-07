@@ -1,5 +1,7 @@
+import { DEFAULT_ROSTER_LABEL } from "@/lib/roster-size";
 import { PLAYER_ID_PATTERN } from "@/lib/rivals/config";
 import type { CompareQuery, CompareScope, CompareWindow } from "@/types/compare";
+import type { RankedLadderId } from "@/types/leaderboard";
 
 import { MAX_COMPARE_PLAYERS } from "@/lib/compare/config";
 
@@ -56,13 +58,19 @@ export function parseCompareSearch(
   return { playerIds, window, map, mode, scope };
 }
 
-export function compareHref(query: CompareQuery): string {
+export function compareHref(
+  query: CompareQuery,
+  ladder?: RankedLadderId | null,
+  roster?: string | null,
+): string {
   const params = new URLSearchParams();
   if (query.playerIds.length > 0) params.set("players", query.playerIds.join(","));
   if (query.window !== "all") params.set("window", query.window);
   if (query.map) params.set("map", query.map);
   if (query.mode) params.set("mode", query.mode);
   if (query.scope !== "own") params.set("scope", query.scope);
+  if (roster && roster !== DEFAULT_ROSTER_LABEL) params.set("roster", roster);
+  else if (ladder && ladder !== "team") params.set("ladder", ladder);
   const search = params.toString();
   return search ? `/leaderboard/compare?${search}` : "/leaderboard/compare";
 }

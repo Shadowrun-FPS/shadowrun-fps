@@ -11,6 +11,8 @@ import { withErrorHandling } from "@/lib/error-handling";
 import { safeLog, sanitizeString } from "@/lib/security";
 import { withApiSecurity } from "@/lib/api-wrapper";
 import clientPromise from "@/lib/mongodb";
+import { getLeaderboard } from "@/lib/leaderboard";
+import { rankedProfileHref } from "@/lib/player-slug";
 import { sanitizeRivalsPreference } from "@/lib/rivals/preferences";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +48,8 @@ interface UserData {
     discordProfilePicture?: string;
   } | null;
   rivalsPreference: ReturnType<typeof sanitizeRivalsPreference>;
+  /** Ranked stats page when this account matches one player who has played. */
+  playerHref: string | null;
 }
 
 async function getUserDataHandler(req: NextRequest) {
@@ -161,6 +165,22 @@ async function getUserDataHandler(req: NextRequest) {
     color: "#5865F2", // Default Discord color
   }));
 
+  let playerHref: string | null = null;
+  try {
+    const leaderboard = await getLeaderboard();
+    if (leaderboard) {
+      playerHref = rankedProfileHref(leaderboard, [
+        discordData.guildNickname,
+        session.user.nickname,
+        player?.discordNickname,
+        session.user.name,
+        player?.discordUsername,
+      ]);
+    }
+  } catch (error) {
+    safeLog.error("Failed to match a ranked profile:", error);
+  }
+
   const userData: UserData = {
     permissions: {
       isAdmin,
@@ -175,6 +195,7 @@ async function getUserDataHandler(req: NextRequest) {
     roleDisplay,
     player,
     rivalsPreference,
+    playerHref,
   };
 
   const response = NextResponse.json(userData);

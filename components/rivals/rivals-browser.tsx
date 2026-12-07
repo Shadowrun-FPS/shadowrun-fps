@@ -2,9 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 
+import { RankedLadderScope, useLadderId, useRosterLabel } from "@/components/leaderboard/ladder-switch";
+import { PlayerSheet } from "@/components/leaderboard/player-sheet";
+import { RosterSizeSwitch, useRosterSelection } from "@/components/matches/roster-size-switch";
 import { OpponentList } from "@/components/rivals/opponent-list";
 import { RivalCard, ViewerChip } from "@/components/rivals/rival-card";
 import { SeriesSummary } from "@/components/rivals/series-summary";
@@ -13,7 +16,13 @@ import { PlayerNameSearch } from "@/components/leaderboard/player-name-search";
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
 import { Button } from "@/components/ui/button";
 import { LocalDateTime } from "@/components/local-date-time";
-import { MAX_VISIBLE_UPDATES } from "@/lib/rivals/config";
+import { MAX_VISIBLE_UPDATES, PLAYER_ID_PATTERN } from "@/lib/rivals/config";
+import {
+  ALL_ROSTER_LABEL,
+  postedLeaderboardRosters,
+  payloadForRoster,
+  DEFAULT_ROSTER_LABEL,
+} from "@/lib/roster-size";
 import { rivalsOverviewHref, rivalryHref } from "@/lib/rivals/links";
 import { playerName, rivalIndexFromPayload } from "@/lib/rivals/pairs";
 import { opponentSummaries, selectFeatured } from "@/lib/rivals/rank";
@@ -31,6 +40,8 @@ function UpdateList({
   viewerId: string;
 }) {
   const visible = items.slice(0, MAX_VISIBLE_UPDATES);
+  const ladder = useLadderId();
+  const rosterLabel = useRosterLabel();
   return (
     <section className="space-y-2" aria-live="polite">
       <h2 className="text-lg font-semibold tracking-tight">
@@ -48,7 +59,7 @@ function UpdateList({
           {visible.map((item) => (
             <li key={item.id} className="rounded-lg border border-border/60 px-3 py-2 text-sm">
               {item.pairKey ? (
-                <Link href={rivalryHref(item.pairKey, viewerId)} className="hover:underline">
+                <Link href={rivalryHref(item.pairKey, viewerId, ladder, rosterLabel)} className="hover:underline">
                   {item.text}
                 </Link>
               ) : (
@@ -79,17 +90,42 @@ export function RivalsBrowser({
   isRefreshing: boolean;
 }) {
   const router = useRouter();
-  const index = useMemo(() => rivalIndexFromPayload(data), [data]);
-  const roster = useMemo(
-    () => [...data.players, ...(data.unlistedPlayers ?? [])],
-    [data.players, data.unlistedPlayers],
+  const searchParams = useSearchParams();
+  const requestedPlayerId = useMemo(() => {
+    const fromUrl = searchParams.get("player");
+    if (fromUrl && PLAYER_ID_PATTERN.test(fromUrl)) return fromUrl.toLowerCase();
+    return initialPlayerId;
+  }, [initialPlayerId, searchParams]);
+  const rosterLabels = useMemo(() => postedLeaderboardRosters(data), [data]);
+  const { roster, setRoster, ladder } = useRosterSelection(rosterLabels, null, {
+    defaultLabel: ALL_ROSTER_LABEL,
+  });
+  const scoped = useMemo(
+    () => (roster ? payloadForRoster(data, roster) : data),
+    [data, roster],
   );
-  const prefs = useRivalsPreference(roster, initialPlayerId);
+  const index = useMemo(() => rivalIndexFromPayload(scoped, ladder), [ladder, scoped]);
+  const players = useMemo(
+    () => [...scoped.ladders[ladder].players, ...scoped.ladders[ladder].unlistedPlayers],
+    [ladder, scoped],
+  );
+  const prefs = useRivalsPreference(players, requestedPlayerId);
   const rememberSeen = prefs.rememberSeen;
   const [query, setQuery] = useState("");
+  const [sheetPlayerId, setSheetPlayerId] = useState<string | null>(null);
   const replacedUrl = useRef(false);
   const viewerId = prefs.preference.selectedPlayerId;
   const viewer = viewerId ? index.players.get(viewerId) : null;
+  const matches = scoped.ladders[ladder].matches;
+  const unlistedIds = useMemo(
+    () => new Set(scoped.ladders[ladder].unlistedPlayers.map((player) => player.id)),
+    [ladder, scoped],
+  );
+  const playersById = useMemo(() => {
+    const byId = new Map(players.map((player) => [player.id, player]));
+    return byId;
+  }, [players]);
+  const sheetPlayer = sheetPlayerId ? (playersById.get(sheetPlayerId) ?? null) : null;
   const hydrated = prefs.hydrated;
   const baseline = viewerId && hydrated ? prefs.baselineFor(viewerId) : undefined;
 
@@ -109,10 +145,9 @@ export function RivalsBrowser({
   useEffect(() => {
     if (!hydrated || !viewerId || replacedUrl.current) return;
     replacedUrl.current = true;
-    if (viewerId !== initialPlayerId) {
-      router.replace(rivalsOverviewHref(viewerId), { scroll: false });
-    }
-  }, [hydrated, initialPlayerId, router, viewerId]);
+    if (viewerId === requestedPlayerId) return;
+    router.replace(rivalsOverviewHref(viewerId, ladder, roster), { scroll: false });
+  }, [hydrated, ladder, requestedPlayerId, roster, router, viewerId]);
 
   useEffect(() => {
     if (!viewerId || !hydrated || !featured || !updates || baseline === undefined) return;
@@ -127,7 +162,7 @@ export function RivalsBrowser({
 
   const selectPlayer = (playerId: string) => {
     prefs.setSelectedPlayerId(playerId);
-    router.replace(rivalsOverviewHref(playerId), { scroll: false });
+    router.replace(rivalsOverviewHref(playerId, ladder, roster), { scroll: false });
   };
 
   const featuredPair = featured?.main?.pairKey ?? featured?.emerging?.pairKey ?? null;
@@ -136,25 +171,36 @@ export function RivalsBrowser({
   );
 
   return (
+    <RankedLadderScope ladder={ladder} roster={roster ?? undefined}>
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
-          Updated <LocalDateTime iso={data.updatedAt} />
-        </p>
-        <div className="flex gap-2">
-          <Button asChild variant="outline" size="sm">
-            <Link href="/leaderboard">Leaderboard</Link>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onRefresh}
-            disabled={isRefreshing}
-          >
-            <RefreshCw className={cn(isRefreshing && "animate-spin")} aria-hidden="true" />
-            Refresh
-          </Button>
+      <div className="flex items-start justify-between gap-3">
+        <RosterSizeSwitch labels={rosterLabels} value={roster} onChange={setRoster} />
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href={roster && roster !== DEFAULT_ROSTER_LABEL ? `/leaderboard?roster=${encodeURIComponent(roster)}` : "/leaderboard"}>
+                Leaderboard
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onRefresh}
+              disabled={isRefreshing}
+            >
+              <RefreshCw
+                aria-hidden="true"
+                size={12}
+                style={{ width: 12, height: 12 }}
+                className={cn(isRefreshing && "animate-spin motion-reduce:animate-none")}
+              />
+              Refresh
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Updated <LocalDateTime iso={data.updatedAt} />
+          </p>
         </div>
       </div>
 
@@ -166,7 +212,7 @@ export function RivalsBrowser({
               id="rivals-player"
               value={query}
               onChange={setQuery}
-              players={roster}
+              players={players}
               onSelectPlayer={selectPlayer}
               placeholder="Choose a player"
               aria-label="Choose a player to view rivalries"
@@ -176,12 +222,13 @@ export function RivalsBrowser({
         {viewer ? (
           <p className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-muted-foreground">Viewing</span>
-            <Link
-              href={`/leaderboard?player=${viewer.id}`}
+            <button
+              type="button"
+              onClick={() => setSheetPlayerId(viewer.id)}
               className="min-w-0 underline-offset-4 hover:underline"
             >
               <PlayerIdentity name={viewer.name} tier={viewer.tier} />
-            </Link>
+            </button>
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">
@@ -246,7 +293,7 @@ export function RivalsBrowser({
                 {pinned.map((summary) => (
                   <li key={summary.pairKey}>
                     <Link
-                      href={rivalryHref(summary.pairKey, viewerId)}
+                      href={rivalryHref(summary.pairKey, viewerId, ladder, roster)}
                       className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2 text-sm hover:bg-muted/40"
                     >
                       <span>{playerName(index, summary.opponentId)}</span>
@@ -275,6 +322,20 @@ export function RivalsBrowser({
           />
         </>
       )}
+
+      <PlayerSheet
+        player={sheetPlayer}
+        players={players}
+        matches={matches}
+        history={data}
+        open={sheetPlayerId !== null}
+        showRank={sheetPlayer ? !unlistedIds.has(sheetPlayer.id) : true}
+        showRivalsLink={false}
+        onOpenChange={(open) => {
+          if (!open) setSheetPlayerId(null);
+        }}
+      />
     </div>
+    </RankedLadderScope>
   );
 }

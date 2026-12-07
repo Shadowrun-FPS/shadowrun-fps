@@ -4,9 +4,13 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Flame, GitCompare } from "lucide-react";
 import Link from "next/link";
 
+import { LadderSwitch, useLadderId, useRosterLabel } from "@/components/leaderboard/ladder-switch";
 import { EloChange } from "@/components/leaderboard/elo-change";
 import { MatchResults } from "@/components/leaderboard/match-results";
+import { RaceMark } from "@/components/leaderboard/race-mark";
+import { RacePortrait } from "@/components/leaderboard/race-portrait";
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
+import { StatCell } from "@/components/leaderboard/stat-cell";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -27,8 +31,24 @@ import {
   getPlayerMatches,
   perStatsMatch,
 } from "@/lib/leaderboard-stats";
+import { compareHref, emptyCompareQuery } from "@/lib/compare/query";
+import { orderRaces, portraitTeam, raceBreakdowns, raceStandings } from "@/lib/player-race";
+import {
+  combinedRaceCounts,
+  findLadderProfile,
+  sheetHistoryMatches,
+} from "@/lib/player-sheet";
+import { playerDirectory, playerStatsPath } from "@/lib/player-slug";
+import { rivalsOverviewHref } from "@/lib/rivals/links";
 import { cn } from "@/lib/utils";
-import type { LeaderboardMatch, LeaderboardPlayer } from "@/types";
+import type {
+  LeaderboardMatch,
+  LeaderboardPayload,
+  LeaderboardPlayer,
+  RankedLadderId,
+  RankedRace,
+  RankedTeamId,
+} from "@/types";
 
 const GAMES_PAGE_SIZE = 8;
 
@@ -36,21 +56,26 @@ interface PlayerSheetProps {
   player: LeaderboardPlayer | null;
   players: LeaderboardPlayer[];
   matches: LeaderboardMatch[];
+  /** Unfiltered team and 2v2 feeds. Recent games and the size strip use this. */
+  history?: LeaderboardPayload | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Public standings rank. Hidden for players kept off the leaderboard. */
   showRank?: boolean;
   /** Hide the Compare shortcut when the sheet is already on the compare page. */
   showCompareLink?: boolean;
+  /** Hide the Rivals shortcut when the sheet is already on a rivals page. */
+  showRivalsLink?: boolean;
 }
 
-function StatCell({ label, value }: { label: string; value: string }) {
+function RaceSkeletonCell({ race, team }: { race: RankedRace; team: RankedTeamId }) {
   return (
-    <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2">
-      <p className="text-[0.65rem] font-medium uppercase tracking-wider text-muted-foreground">
-        {label}
+    <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2" aria-hidden="true">
+      <p className="inline-flex items-center gap-1.5 text-[0.65rem] font-medium uppercase tracking-wider text-muted-foreground">
+        <RacePortrait race={race} team={team} size={22} />
+        {race}
       </p>
-      <p className="mt-0.5 text-sm font-semibold tabular-nums">{value}</p>
+      <div className="mt-1.5 h-4 w-10 animate-pulse rounded bg-muted" />
     </div>
   );
 }
@@ -59,31 +84,124 @@ export const PlayerSheet = memo(function PlayerSheet({
   player,
   players,
   matches,
+  history = null,
   open,
   onOpenChange,
   showRank = true,
   showCompareLink = true,
+  showRivalsLink = true,
 }: PlayerSheetProps) {
-  const allMatches = useMemo(
-    () => (player ? getPlayerMatches(matches, player.id) : []),
-    [player, matches],
+  const ladder = useLadderId();
+  const pageRoster = useRosterLabel();
+  const sourceMatches = useMemo(
+    () => (history ? sheetHistoryMatches(history) : matches),
+    [history, matches],
   );
-  const playerById = useMemo(() => {
-    const byId = new Map<string, LeaderboardPlayer>();
-    for (const entry of players) {
-      byId.set(entry.id, entry);
-    }
-    return byId;
-  }, [players]);
-
+  const playerMatches = useMemo(
+    () => (player ? getPlayerMatches(sourceMatches, player.id) : []),
+    [player, sourceMatches],
+  );
+  const teamProfile = player
+    ? history
+      ? findLadderProfile(history.ladders.team, player.id)
+      : ladder === "2v2"
+        ? null
+        : player
+    : null;
+  const duoProfile = player
+    ? history
+      ? findLadderProfile(history.ladders["2v2"], player.id)
+      : ladder === "2v2"
+        ? player
+        : null
+    : null;
+  const ladderChoices = useMemo(() => {
+    const choices: RankedLadderId[] = [];
+    const playedTeam = playerMatches.some((match) => match.ladder === "team");
+    const playedDuo = playerMatches.some((match) => match.ladder === "2v2");
+    if (playedTeam || teamProfile) choices.push("team");
+    if (playedDuo || duoProfile) choices.push("2v2");
+    return choices;
+  }, [duoProfile, playerMatches, teamProfile]);
+  const [pickedLadder, setPickedLadder] = useState<RankedLadderId | null>(null);
   const [visibleCount, setVisibleCount] = useState(GAMES_PAGE_SIZE);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
+  const wasOpen = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      const preferDuo = pageRoster === "2v2" || ladder === "2v2";
+      const next: RankedLadderId =
+        preferDuo && ladderChoices.includes("2v2")
+          ? "2v2"
+          : ladderChoices.includes("team")
+            ? "team"
+            : "2v2";
+      setPickedLadder(next);
+      setVisibleCount(GAMES_PAGE_SIZE);
+      setSelectedMatchId(null);
+    }
+    wasOpen.current = open;
+  }, [ladder, ladderChoices, open, pageRoster, player?.id]);
+
+  const careerLadder: RankedLadderId =
+    pickedLadder && ladderChoices.includes(pickedLadder)
+      ? pickedLadder
+      : ladderChoices.includes("team")
+        ? "team"
+        : "2v2";
+  const career = careerLadder === "2v2" ? duoProfile : teamProfile;
+  const careerBoard = history
+    ? history.ladders[careerLadder]
+    : null;
+  const careerIsPublic = career
+    ? careerBoard
+      ? careerBoard.players.some((entry) => entry.id === career.id)
+      : showRank
+    : false;
+  const sizedMatches = useMemo(
+    () => playerMatches.filter((match) => match.ladder === careerLadder),
+    [careerLadder, playerMatches],
+  );
+  const raceCounts = useMemo(() => {
+    if (!player) return null;
+    const profiles = [teamProfile, duoProfile].filter(
+      (profile): profile is LeaderboardPlayer => profile !== null,
+    );
+    return combinedRaceCounts(playerMatches, player.id, profiles);
+  }, [duoProfile, player, playerMatches, teamProfile]);
+  const statsSlug = useMemo(() => {
+    if (!player) return null;
+    if (!history) return player.id;
+    return playerDirectory(history).byId.get(player.id.toLowerCase()) ?? player.id;
+  }, [history, player]);
+  const raceOrder = useMemo(() => {
+    if (!player) return orderRaces(null);
+    return orderRaces(
+      raceStandings(raceCounts, raceBreakdowns(playerMatches, player.id)),
+    );
+  }, [player, playerMatches, raceCounts]);
+  const playerById = useMemo(() => {
+    const byId = new Map<string, LeaderboardPlayer>();
+    const boards = history
+      ? [history.ladders.team, history.ladders["2v2"]]
+      : [];
+    for (const board of boards) {
+      for (const entry of [...board.players, ...board.unlistedPlayers]) {
+        byId.set(entry.id, entry);
+      }
+    }
+    if (byId.size === 0) {
+      for (const entry of players) byId.set(entry.id, entry);
+    }
+    return byId;
+  }, [history, players]);
 
   useEffect(() => {
     setVisibleCount(GAMES_PAGE_SIZE);
     setSelectedMatchId(null);
-  }, [player?.id]);
+  }, [player?.id, careerLadder]);
 
   useEffect(() => {
     if (!open) setSelectedMatchId(null);
@@ -93,15 +211,24 @@ export const PlayerSheet = memo(function PlayerSheet({
     scrollRef.current?.scrollTo({ top: 0 });
   }, [selectedMatchId, player?.id]);
 
-  const visibleMatches = allMatches.slice(0, visibleCount);
-  const remaining = allMatches.length - visibleCount;
+  const visibleMatches = sizedMatches.slice(0, visibleCount);
+  const remaining = sizedMatches.length - visibleCount;
   const selectedMatch = useMemo(
     () =>
       selectedMatchId
-        ? (allMatches.find((match) => match.id === selectedMatchId) ?? null)
+        ? (sizedMatches.find((match) => match.id === selectedMatchId) ?? null)
         : null,
-    [allMatches, selectedMatchId],
+    [selectedMatchId, sizedMatches],
   );
+  const selectedMatchStandings = useMemo(() => {
+    if (!history || !selectedMatch) return playerById;
+    const board = history.ladders[selectedMatch.ladder];
+    const byId = new Map<string, LeaderboardPlayer>();
+    for (const entry of [...board.players, ...board.unlistedPlayers]) {
+      byId.set(entry.id, entry);
+    }
+    return byId;
+  }, [history, playerById, selectedMatch]);
 
   const loadMore = useCallback(() => {
     setVisibleCount((current) => current + GAMES_PAGE_SIZE);
@@ -150,15 +277,20 @@ export const PlayerSheet = memo(function PlayerSheet({
               ) : (
                 <>
                   <SheetTitle className="text-2xl tracking-tight">
-                    <PlayerIdentity
-                      name={player.name}
-                      tier={player.tier}
-                      markSize={36}
-                      nameClassName="text-2xl font-semibold tracking-tight"
-                    />
+                    <Link
+                      href={playerStatsPath(statsSlug ?? player.id)}
+                      className="group rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <PlayerIdentity
+                        name={player.name}
+                        tier={(career ?? player).tier}
+                        markSize={36}
+                        nameClassName="text-2xl font-semibold tracking-tight underline-offset-4 group-hover:underline"
+                      />
+                    </Link>
                   </SheetTitle>
-                  {showRank ? (
-                    <SheetDescription>Rank {player.rank}</SheetDescription>
+                  {career && careerIsPublic ? (
+                    <SheetDescription>Rank {career.rank}</SheetDescription>
                   ) : (
                     <SheetDescription className="sr-only">
                       Career stats for a player who is not on the public leaderboard.
@@ -166,17 +298,26 @@ export const PlayerSheet = memo(function PlayerSheet({
                   )}
                   <nav
                     aria-label="More about this player"
-                    className={cn("grid gap-2", showCompareLink ? "grid-cols-2" : "grid-cols-1")}
+                    className={cn(
+                      "grid gap-2",
+                      showRivalsLink && showCompareLink
+                        ? "grid-cols-2"
+                        : showRivalsLink || showCompareLink
+                          ? "grid-cols-1"
+                          : "hidden",
+                    )}
                   >
-                    <Button asChild variant="outline" size="sm" className="h-11 sm:h-9">
-                      <Link href={`/leaderboard/rivals?player=${player.id}`}>
-                        <Flame size={16} aria-hidden="true" />
-                        Rivals
-                      </Link>
-                    </Button>
+                    {showRivalsLink ? (
+                      <Button asChild variant="outline" size="sm" className="h-11 sm:h-9">
+                        <Link href={rivalsOverviewHref(player.id, careerLadder)}>
+                          <Flame size={16} aria-hidden="true" />
+                          Rivals
+                        </Link>
+                      </Button>
+                    ) : null}
                     {showCompareLink ? (
                       <Button asChild variant="outline" size="sm" className="h-11 sm:h-9">
-                        <Link href={`/leaderboard/compare?players=${player.id}`}>
+                        <Link href={compareHref({ ...emptyCompareQuery(), playerIds: [player.id] }, careerLadder)}>
                           <GitCompare size={16} aria-hidden="true" />
                           Compare
                         </Link>
@@ -195,88 +336,98 @@ export const PlayerSheet = memo(function PlayerSheet({
                 <MatchResults
                   match={selectedMatch}
                   focusedPlayerId={player.id}
-                  playerById={playerById}
+                  playerById={selectedMatchStandings}
                 />
               ) : (
                 <>
-                  <section className="space-y-2">
-                    <h3 className="text-sm font-medium">Career</h3>
+                  {ladderChoices.length > 1 ? (
+                    <LadderSwitch ladder={careerLadder} onChange={setPickedLadder} />
+                  ) : null}
+
+                  {career ? (
+                    <section className="mt-5 space-y-2">
+                      <h3 className="text-sm font-medium">
+                        {careerLadder === "2v2" ? "2v2 career" : "Team career"}
+                      </h3>
+                      <div className="grid grid-cols-2 gap-2">
+                        <StatCell label="Current ELO" value={formatElo(career.elo)} />
+                        <StatCell label="Peak ELO" value={formatElo(career.peakElo ?? career.elo)} />
+                        <StatCell label="W/L Record" value={`${career.wins}–${career.losses}`} />
+                        <StatCell label="Win %" value={formatPercent(career.winRate)} />
+                        <StatCell label="K/D" value={formatKd(career.kd)} />
+                        <StatCell label="Accuracy" value={formatPercent(career.accuracy)} />
+                        <StatCell label="Avg kills" value={formatStatAverage(career.avgKills)} />
+                        <StatCell
+                          label="Peak kills"
+                          value={career.peakKills == null ? "—" : String(career.peakKills)}
+                        />
+                        <StatCell
+                          label="Avg bonus $/match"
+                          value={formatBonus(
+                            career.avgBonus ??
+                              perStatsMatch(career.totals.scoreboardBonus, career.statsMatches),
+                          )}
+                        />
+                        <StatCell label="Peak bonus $" value={formatBonus(career.peakBonus)} />
+                        <StatCell label="Avg bonus $/round" value={formatBonus(career.avgBonusPerRound)} />
+                        <StatCell label="FF $" value={formatBonus(career.totals.friendlyFireTotal)} />
+                        <StatCell label="Peak FF $" value={formatBonus(career.peakFriendlyFire)} />
+                        <StatCell
+                          label="Avg res"
+                          value={formatStatAverage(
+                            career.avgResurrects ??
+                              perStatsMatch(career.totals.resurrects, career.statsMatches),
+                          )}
+                        />
+                      </div>
+                    </section>
+                  ) : null}
+
+                  <section className="mt-5 space-y-2" aria-busy={raceCounts === null}>
+                    <h3 className="text-sm font-medium">
+                      {statsSlug ? (
+                        <Link
+                          href={`${playerStatsPath(statsSlug)}#races`}
+                          className="rounded-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          Races
+                        </Link>
+                      ) : (
+                        "Races"
+                      )}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {raceCounts
+                        ? "Team and 2v2 counted together."
+                        : "No race data for this player yet."}
+                    </p>
                     <div className="grid grid-cols-2 gap-2">
-                      <StatCell
-                        label="Current ELO"
-                        value={formatElo(player.elo)}
-                      />
-                      <StatCell
-                        label="Peak ELO"
-                        value={formatElo(player.peakElo ?? player.elo)}
-                      />
-                      <StatCell
-                        label="W/L Record"
-                        value={`${player.wins}–${player.losses}`}
-                      />
-                      <StatCell
-                        label="Win %"
-                        value={formatPercent(player.winRate)}
-                      />
-                      <StatCell label="K/D" value={formatKd(player.kd)} />
-                      <StatCell
-                        label="Accuracy"
-                        value={formatPercent(player.accuracy)}
-                      />
-                      <StatCell
-                        label="Avg kills"
-                        value={formatStatAverage(player.avgKills)}
-                      />
-                      <StatCell
-                        label="Peak kills"
-                        value={
-                          player.peakKills == null
-                            ? "—"
-                            : String(player.peakKills)
+                      {raceOrder.map((race) => {
+                        const team = player
+                          ? portraitTeam(playerMatches, player.id, race, raceCounts)
+                          : 0;
+                        if (!raceCounts) {
+                          return <RaceSkeletonCell key={race} race={race} team={team} />;
                         }
-                      />
-                      <StatCell
-                        label="Avg bonus $/match"
-                        value={formatBonus(
-                          player.avgBonus ??
-                            perStatsMatch(
-                              player.totals.scoreboardBonus,
-                              player.statsMatches,
-                            ),
-                        )}
-                      />
-                      <StatCell
-                        label="Peak bonus $"
-                        value={formatBonus(player.peakBonus)}
-                      />
-                      <StatCell
-                        label="Avg bonus $/round"
-                        value={formatBonus(player.avgBonusPerRound)}
-                      />
-                      <StatCell
-                        label="FF $"
-                        value={formatBonus(player.totals.friendlyFireTotal)}
-                      />
-                      <StatCell
-                        label="Peak FF $"
-                        value={formatBonus(player.peakFriendlyFire)}
-                      />
-                      <StatCell
-                        label="Avg res"
-                        value={formatStatAverage(
-                          player.avgResurrects ??
-                            perStatsMatch(
-                              player.totals.resurrects,
-                              player.statsMatches,
-                            ),
-                        )}
-                      />
+                        return (
+                          <StatCell
+                            key={race}
+                            label={
+                              <span className="inline-flex items-center gap-1.5">
+                                <RacePortrait race={race} team={team} size={22} />
+                                {race}
+                              </span>
+                            }
+                            value={raceCounts[race].toLocaleString("en-US")}
+                          />
+                        );
+                      })}
                     </div>
                   </section>
 
                   <section className="mt-5 space-y-2">
                     <h3 className="text-sm font-medium">Recent Games</h3>
-                    {allMatches.length === 0 ? (
+                    {sizedMatches.length === 0 ? (
                       <p className="text-sm text-muted-foreground">
                         No recent ranked matches in this snapshot.
                       </p>
@@ -289,9 +440,13 @@ export const PlayerSheet = memo(function PlayerSheet({
                               (matchPlayer) => matchPlayer.id === player.id,
                             );
                             const eloChange = entry?.eloChange ?? 0;
+                            const details = [
+                              formatPlayerMatchScore(match, player.id),
+                              careerLadder === "team" ? match.rosterLabel : null,
+                            ].filter((part): part is string => Boolean(part));
 
                             return (
-                              <li key={match.id}>
+                              <li key={`${match.ladder}-${match.id}`}>
                                 <button
                                   type="button"
                                   onClick={() => openMatch(match.id)}
@@ -302,31 +457,27 @@ export const PlayerSheet = memo(function PlayerSheet({
                                     <span
                                       className={cn(
                                         "rounded-md px-1.5 py-0.5 text-xs font-semibold",
-                                        won === true &&
-                                          "bg-primary/15 text-primary",
-                                        won === false &&
-                                          "bg-destructive/15 text-destructive",
-                                        won === null &&
-                                          "bg-muted text-muted-foreground",
+                                        won === true && "bg-primary/15 text-primary",
+                                        won === false && "bg-destructive/15 text-destructive",
+                                        won === null && "bg-muted text-muted-foreground",
                                       )}
                                     >
-                                      {won === true
-                                        ? "W"
-                                        : won === false
-                                          ? "L"
-                                          : "—"}
+                                      {won === true ? "W" : won === false ? "L" : "—"}
                                     </span>
-                                    <EloChange
-                                      change={eloChange}
-                                      className="text-sm"
-                                    />
+                                    <EloChange change={eloChange} className="text-sm" />
                                   </div>
                                   <p className="mt-1 truncate text-sm">
                                     {match.map} · {match.mode}
                                   </p>
-                                  <p className="text-xs tabular-nums text-muted-foreground">
-                                    {formatPlayerMatchScore(match, player.id)} ·{" "}
-                                    <LocalDateTime iso={match.finishedAt} />
+                                  <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs tabular-nums text-muted-foreground">
+                                    {entry?.race ? (
+                                      <RaceMark race={entry.race} team={entry.team} size={20} />
+                                    ) : null}
+                                    <span>
+                                      {details.join(" · ")}
+                                      {details.length > 0 ? " · " : null}
+                                      <LocalDateTime iso={match.finishedAt} />
+                                    </span>
                                   </p>
                                 </button>
                               </li>

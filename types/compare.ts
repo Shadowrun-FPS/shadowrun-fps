@@ -1,3 +1,5 @@
+import type { LeaderboardMatch } from "@/types/leaderboard";
+
 export type CompareWindow = "all" | "30d" | "7d";
 
 export type CompareScope = "own" | "shared";
@@ -76,6 +78,8 @@ export interface ComparisonModel {
   /** Matches that contain every selected player, after the other filters. */
   sharedMatchCount: number;
   emptyShared: boolean;
+  /** Filtered series used for the player samples. Newest order is not guaranteed. */
+  matches: LeaderboardMatch[];
   players: PlayerSample[];
 }
 

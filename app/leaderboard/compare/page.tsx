@@ -5,6 +5,8 @@ import CompareClient from "./compare-client";
 import { compareHref, emptyCompareQuery, parseCompareSearch } from "@/lib/compare/query";
 import { listMaps, listModes } from "@/lib/compare/sample";
 import { getLeaderboard } from "@/lib/leaderboard";
+import { ladderRoster, parseRankedLadder } from "@/lib/ranked-ladder";
+import { ladderForRoster } from "@/lib/roster-size";
 import { ogImages } from "@/lib/og-images";
 import { safeLog } from "@/lib/security";
 import type { LeaderboardPayload } from "@/types";
@@ -34,10 +36,8 @@ function versusTitle(names: string[]): string {
   return `${names[0]} vs ${names[1]}`;
 }
 
-function namesFor(data: LeaderboardPayload, playerIds: string[]): string[] {
-  const byId = new Map(
-    [...data.players, ...(data.unlistedPlayers ?? [])].map((player) => [player.id, player.name]),
-  );
+function namesFor(data: LeaderboardPayload, playerIds: string[], ladder: ReturnType<typeof parseRankedLadder>): string[] {
+  const byId = new Map(ladderRoster(data, ladder).map((player) => [player.id, player.name]));
   return playerIds.flatMap((id) => {
     const name = byId.get(id);
     return name ? [name] : [];
@@ -47,7 +47,7 @@ function namesFor(data: LeaderboardPayload, playerIds: string[]): string[] {
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: Promise<{ players?: string | string[] }>;
+  searchParams: Promise<{ players?: string | string[]; ladder?: string | string[]; roster?: string | string[] }>;
 }): Promise<Metadata> {
   const params = await searchParams;
   let names: string[] = [];
@@ -55,13 +55,13 @@ export async function generateMetadata({
   try {
     const data = await getLeaderboard();
     if (data) {
-      const roster = new Set(
-        [...data.players, ...(data.unlistedPlayers ?? [])].map((player) => player.id),
-      );
+      const sizeLabel = first(params.roster);
+      const ladder = sizeLabel ? ladderForRoster(sizeLabel) : parseRankedLadder(first(params.ladder));
+      const roster = new Set(ladderRoster(data, ladder).map((player) => player.id));
       const query = parseCompareSearch({ players: first(params.players) }, { playerIds: roster });
-      names = namesFor(data, query.playerIds);
+      names = namesFor(data, query.playerIds, ladder);
       if (names.length >= 2) {
-        sharePath = compareHref({ ...emptyCompareQuery(), playerIds: query.playerIds });
+        sharePath = compareHref({ ...emptyCompareQuery(), playerIds: query.playerIds }, ladder, sizeLabel);
       }
     }
   } catch (error) {
@@ -132,10 +132,14 @@ export default async function ComparePage({
     window?: string | string[];
     map?: string | string[];
     mode?: string | string[];
+    ladder?: string | string[];
+    roster?: string | string[];
     scope?: string | string[];
   }>;
 }) {
   const params = await searchParams;
+  const sizeLabel = first(params.roster);
+  const ladder = sizeLabel ? ladderForRoster(sizeLabel) : parseRankedLadder(first(params.ladder));
   let data = null;
   try {
     data = await getLeaderboard();
@@ -143,7 +147,8 @@ export default async function ComparePage({
     safeLog.error("Failed to load comparison:", error);
   }
 
-  const roster = data ? [...data.players, ...(data.unlistedPlayers ?? [])] : [];
+  const roster = data ? ladderRoster(data, ladder) : [];
+  const matches = data ? data.ladders[ladder].matches : [];
   const initialQuery = data
     ? parseCompareSearch(
         {
@@ -155,8 +160,8 @@ export default async function ComparePage({
         },
         {
           playerIds: new Set(roster.map((player) => player.id)),
-          maps: new Set(listMaps(data.matches)),
-          modes: listModes(data.matches),
+          maps: new Set(listMaps(matches)),
+          modes: listModes(matches),
         },
       )
     : emptyCompareQuery();

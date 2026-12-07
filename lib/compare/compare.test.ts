@@ -45,6 +45,10 @@ function seat(
     performanceUsed: stats != null,
     stats,
     damagePercent,
+    race: null,
+    mapPeakKills: stats?.kills ?? null,
+    mapPeakBonus: stats?.scoreboardBonus ?? null,
+    mapPeakFriendlyFire: stats?.friendlyFireTotal ?? null,
   };
 }
 
@@ -54,27 +58,35 @@ function game(
   players: LeaderboardMatch["players"],
   extra: Partial<LeaderboardMatch> = {},
 ): LeaderboardMatch {
+  const score = extra.score ?? [6, 5];
+  const map = extra.map ?? "Lobby";
   return {
     id,
     finishedAt,
-    map: "Lobby",
-    mode: "Attrition",
-    number: 1,
-    score: [6, 5],
-    winningTeam: 0,
-    decisive: true,
+    map,
+    maps: extra.maps ?? [map],
+    mode: extra.mode ?? "Attrition",
+    number: extra.number ?? 1,
+    score,
+    roundScore: extra.roundScore ?? score,
+    rounds: extra.rounds ?? score[0] + score[1],
+    winningTeam: extra.winningTeam ?? 0,
+    decisive: extra.decisive ?? true,
+    ladder: extra.ladder ?? "team",
+    format: extra.format ?? "bo1",
+    rosterLabel: extra.rosterLabel ?? "1v1",
     players,
-    ...extra,
   };
 }
 
 function payload(matches: LeaderboardMatch[]): LeaderboardPayload {
   return {
-    schema: "shadowrun.ranked.public.v1",
+    schema: "shadowrun.ranked.leaderboard.v2",
     updatedAt: "2026-11-26T00:00:00.000Z",
-    players: [],
-    unlistedPlayers: [],
-    matches,
+    ladders: {
+      team: { players: [], unlistedPlayers: [], matches },
+      "2v2": { players: [], unlistedPlayers: [], matches: [] },
+    },
   };
 }
 
@@ -317,5 +329,39 @@ describe("compare aggregation", () => {
     const lines = buildInsights(model.players, new Map([[A, "Ada"], [B, "Bea"]]));
     assert.equal(lines.some((line) => line.includes("Ada") && line.includes("win rate")), true);
     assert.equal(lines.some((line) => line.toLowerCase().includes("bonus")), false);
+  });
+
+  it("counts a best of 3 as one match and rates it by summed rounds", () => {
+    const model = buildComparison(
+      payload([
+        game(M1, "2026-11-20T00:00:00.000Z", [seat(A, 0, { ...STATS, kills: 16 })], {
+          format: "bo3",
+          score: [2, 0],
+          rounds: 16,
+          roundScore: [12, 4],
+          rosterLabel: "4v4",
+          map: "Power Station · Lobby",
+          maps: ["Power Station", "Lobby"],
+        }),
+      ]),
+      query({ playerIds: [A] }),
+    );
+    assert.equal(model.players[0]?.matches, 1);
+    assert.equal(model.players[0]?.kills, 16);
+    assert.equal(model.players[0]?.roundsWithKills, 16);
+    assert.equal(model.players[0]?.evidence[0]?.scoreLabel, "2–0");
+  });
+
+  it("keeps the filtered series on the model, and shared scope drops solo games", () => {
+    const together = game(M1, "2026-11-20T00:00:00.000Z", [seat(A, 0), seat(B, 1)]);
+    const solo = game(M2, "2026-11-21T00:00:00.000Z", [seat(A, 0)]);
+    const own = buildComparison(payload([together, solo]), query({ playerIds: [A, B] }));
+    const shared = buildComparison(
+      payload([together, solo]),
+      query({ playerIds: [A, B], scope: "shared" }),
+    );
+    assert.equal(own.matches.length, 2);
+    assert.equal(shared.matches.length, 1);
+    assert.equal(shared.matches[0]?.id, M1);
   });
 });

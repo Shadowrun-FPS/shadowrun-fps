@@ -120,9 +120,7 @@ export default function MatchesClient({
       <MatchesBrowser
         seriesList={data.series}
         updatedAt={data.updatedAt}
-        players={leaderboard?.players ?? []}
-        unlistedPlayers={leaderboard?.unlistedPlayers ?? []}
-        leaderboardMatches={leaderboard?.matches ?? []}
+        leaderboard={leaderboard}
         onRefresh={refresh}
         isRefreshing={isRefreshing}
       />

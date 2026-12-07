@@ -27,6 +27,10 @@ export interface RivalSourceMatch {
   mode: string;
   number: number;
   score: [number, number];
+  /** Round total for rates. Falls back to the score sum when omitted. */
+  rounds?: number;
+  /** Round score used for close games. Falls back to `score` when omitted. */
+  roundScore?: [number, number];
   /** Null when the export did not name a winning side with a higher score. */
   winningTeam: RankedTeamId | null;
   players: RivalSourceSeat[];
@@ -58,6 +62,8 @@ export interface RivalEncounter {
   mode: string;
   number: number;
   score: [number, number];
+  rounds: number;
+  roundScore: [number, number];
   decisive: boolean;
   winningTeam: RankedTeamId | null;
   seats: [RivalSeat, RivalSeat];

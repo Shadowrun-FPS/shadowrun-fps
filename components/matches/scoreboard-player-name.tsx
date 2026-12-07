@@ -2,6 +2,7 @@
 
 import { memo } from "react";
 
+import { RaceHeadshot, RaceName } from "@/components/leaderboard/race-mark";
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
 import { RANKED_TEAM_LABELS, getRankTier } from "@/lib/leaderboard-stats";
 import type { MatchScoreboardPlayer } from "@/types";
@@ -21,14 +22,23 @@ export const ScoreboardPlayerName = memo(function ScoreboardPlayerName({
     <span className="sr-only">({RANKED_TEAM_LABELS[player.team]})</span>
   );
 
-  if (!onSelectPlayer) {
-    return (
-      <>
-        <PlayerIdentity name={player.name} tier={tier} markSize={20} />
-        {teamLabel}
-      </>
-    );
-  }
+  const identity = (
+    <span className="inline-flex min-w-0 items-center gap-2">
+      <PlayerIdentity
+        name={player.name}
+        tier={tier}
+        markSize={20}
+        className="min-w-0"
+        beforeName={
+          player.race ? <RaceHeadshot race={player.race} team={player.team} size={20} /> : null
+        }
+      />
+      {player.race ? <RaceName race={player.race} /> : null}
+      {teamLabel}
+    </span>
+  );
+
+  if (!onSelectPlayer) return identity;
 
   return (
     <button
@@ -37,8 +47,7 @@ export const ScoreboardPlayerName = memo(function ScoreboardPlayerName({
       className="rounded-sm text-left underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       aria-label={`View ${player.name} stats`}
     >
-      <PlayerIdentity name={player.name} tier={tier} markSize={20} />
-      {teamLabel}
+      {identity}
     </button>
   );
 });
