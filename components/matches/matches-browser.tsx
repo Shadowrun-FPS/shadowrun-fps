@@ -389,10 +389,11 @@ export function MatchesBrowser({
             isUpdating && "opacity-60",
           )}
         >
-          {visibleMatches.map((series) => (
+          {visibleMatches.map((series, index) => (
             <SeriesCard
               key={series.id}
               series={series}
+              priority={index === 0}
               defaultExpanded={seriesMatchesFocus(series, focusId)}
               initialGameId={focusId}
               onSelectPlayer={

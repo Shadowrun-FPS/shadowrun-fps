@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { knownRaces, latestRaceTeam, orderRaces, portraitTeam, raceBoardsForPlayers, raceBreakdowns, racePortraitSrc, racesByMaps, rankPlayersByRace } from "@/lib/player-race";
+import { knownRaces, latestRaceTeam, orderRaces, portraitTeam, raceBoardsForPlayers, raceBreakdowns, raceIconSrc, racePortraitSrc, racesByMaps, rankPlayersByRace } from "@/lib/player-race";
 import type { LeaderboardMatch, LeaderboardPlayer, RankedPlayerTotals } from "@/types";
 
 const PLAYER = "aaaaaaaaaaaaaaaaaaaaaaaa";
@@ -62,8 +62,10 @@ function match(
 
 describe("race portraits and breakdowns", () => {
   it("maps a side and race to the local headshot", () => {
-    assert.equal(racePortraitSrc("Dwarf", 0), "/races/rna_dwarf.webp");
-    assert.equal(racePortraitSrc("Troll", 1), "/races/lineage_troll.webp");
+    assert.equal(racePortraitSrc("Dwarf", 0), "/races/graphics_race_beauty_rna_dwarf.png");
+    assert.equal(racePortraitSrc("Troll", 1), "/races/graphics_race_beauty_lineage_troll.png");
+    assert.equal(raceIconSrc("Human", 0), "/races/icons/btn_race_rna_human.png");
+    assert.equal(raceIconSrc("Elf", 1), "/races/icons/btn_race_lineage_elf.png");
     assert.deepEqual(knownRaces("dwarf, Elf"), ["Dwarf", "Elf"]);
   });
 

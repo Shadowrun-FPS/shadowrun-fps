@@ -1,10 +1,10 @@
 "use client";
 
 import { memo } from "react";
+import Image from "next/image";
 
-import { RaceHeadshot, RaceName } from "@/components/leaderboard/race-mark";
-import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
-import { RANKED_TEAM_LABELS, getRankTier } from "@/lib/leaderboard-stats";
+import { knownRaces, raceIconSrc } from "@/lib/player-race";
+import { RANKED_TEAM_LABELS } from "@/lib/leaderboard-stats";
 import type { MatchScoreboardPlayer } from "@/types";
 
 interface ScoreboardPlayerNameProps {
@@ -12,42 +12,50 @@ interface ScoreboardPlayerNameProps {
   onSelectPlayer?: (playerId: string) => void;
 }
 
-/** Rank icon + name for a scoreboard seat. Optional click opens the player sheet. */
+/** In-game seat: small race icon, then the player name. */
 export const ScoreboardPlayerName = memo(function ScoreboardPlayerName({
   player,
   onSelectPlayer,
 }: ScoreboardPlayerNameProps) {
-  const tier = player.elo == null ? undefined : getRankTier(player.elo);
-  const teamLabel = (
-    <span className="sr-only">({RANKED_TEAM_LABELS[player.team]})</span>
-  );
+  const races = player.race ? knownRaces(player.race) : [];
+  const race = races.length === 1 ? races[0] : null;
+  const mixed = races.length > 1;
+  const marker = mixed ? "±" : "—";
+  const markerLabel = mixed
+    ? `Multiple races: ${races.join(", ")}`
+    : "Race not recorded";
 
-  const identity = (
-    <span className="inline-flex min-w-0 items-center gap-2">
-      <PlayerIdentity
-        name={player.name}
-        tier={tier}
-        markSize={20}
-        className="min-w-0"
-        beforeName={
-          player.race ? <RaceHeadshot race={player.race} team={player.team} size={20} /> : null
-        }
-      />
-      {player.race ? <RaceName race={player.race} /> : null}
-      {teamLabel}
+  const content = (
+    <span className="scoreboard-player">
+      <span className="scoreboard-portrait">
+        {race ? (
+          <Image
+            src={raceIconSrc(race, player.team)}
+            alt=""
+            width={22}
+            height={22}
+          />
+        ) : (
+          <span role="img" aria-label={markerLabel} title={markerLabel}>
+            {marker}
+          </span>
+        )}
+      </span>
+      <span className="scoreboard-name">{player.name}</span>
+      <span className="sr-only">({RANKED_TEAM_LABELS[player.team]})</span>
     </span>
   );
 
-  if (!onSelectPlayer) return identity;
+  if (!onSelectPlayer) return content;
 
   return (
     <button
       type="button"
       onClick={() => onSelectPlayer(player.id)}
-      className="rounded-sm text-left underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="scoreboard-name-button"
       aria-label={`View ${player.name} stats`}
     >
-      {identity}
+      {content}
     </button>
   );
 });

@@ -13,14 +13,21 @@ import { formatMatchDateTime } from "@/lib/match-date";
 import { cn } from "@/lib/utils";
 import type { RankedMatchGame, RankedMatchSeries, RankedTeamId } from "@/types";
 
-const SeriesGameTabs = dynamic(() =>
-  import("./series-game-tabs").then((module) => module.SeriesGameTabs),
+const SeriesGameTabs = dynamic(
+  () => import("./series-game-tabs").then((module) => module.SeriesGameTabs),
+  {
+    loading: () => (
+      <div className="h-40 animate-pulse rounded-md bg-muted/30" aria-busy="true" />
+    ),
+  },
 );
 
 interface SeriesCardProps {
   series: RankedMatchSeries;
   defaultExpanded?: boolean;
   initialGameId?: string | null;
+  /** First card on the page. Its map is the largest image above the fold. */
+  priority?: boolean;
   onSelectPlayer?: (playerId: string) => void;
   selectablePlayerIds?: ReadonlySet<string>;
 }
@@ -29,7 +36,7 @@ function scoreText(team: RankedTeamId, value: number): string {
   return `${RANKED_TEAM_LABELS[team]} ${value}`;
 }
 
-function MapThumb({ game }: { game: RankedMatchGame }) {
+function MapThumb({ game, priority = false }: { game: RankedMatchGame; priority?: boolean }) {
   if (!game.mapImage) {
     return (
       <div
@@ -46,7 +53,8 @@ function MapThumb({ game }: { game: RankedMatchGame }) {
         alt={game.mapName}
         fill
         sizes="96px"
-        loading="lazy"
+        priority={priority}
+        {...(priority ? { loading: "eager" as const } : { loading: "lazy" as const })}
         className="origin-[68%_42%] scale-[1.7] object-cover object-[68%_42%]"
       />
     </div>
@@ -58,6 +66,7 @@ export const SeriesCard = memo(function SeriesCard({
   series,
   defaultExpanded = false,
   initialGameId = null,
+  priority = false,
   onSelectPlayer,
   selectablePlayerIds,
 }: SeriesCardProps) {
@@ -128,9 +137,9 @@ export const SeriesCard = memo(function SeriesCard({
 
         <div className="flex items-center justify-between gap-4 sm:justify-end">
           <div className="flex gap-2" aria-label="Maps played">
-            {series.games.map((game) => (
+            {series.games.map((game, gameIndex) => (
               <div key={game.id} className="text-center">
-                <MapThumb game={game} />
+                <MapThumb game={game} priority={priority && gameIndex === 0} />
                 <span className="mt-0.5 block w-24 truncate text-[10px] text-muted-foreground">
                   {game.mapName}
                 </span>

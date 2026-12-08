@@ -46,6 +46,23 @@
     --team-red: 0 62% 42%;
     --team-blue: 214 70% 42%;
 
+    /* Retail scoreboard palette */
+    --scoreboard-gold: #e2c44c;
+    --scoreboard-rna: #a4afdb;
+    --scoreboard-lineage: #e49b7e;
+    --scoreboard-ink: #ece5e1;
+    --scoreboard-header: #c8a6a3;
+    --scoreboard-unit: #aa8a8e;
+    --scoreboard-picker: #69403b;
+    --scoreboard-picker-text: #ffaf8f;
+    --scoreboard-picker-border: #a69998;
+    --scoreboard-rna-row: rgba(66, 72, 97, 0.56);
+    --scoreboard-rna-edge: #5b5265;
+    --scoreboard-lineage-row: rgba(155, 90, 71, 0.36);
+    --scoreboard-lineage-edge: #6a4948;
+    --scoreboard-rule: #563b3b;
+    --scoreboard-head-bg: #28161b;
+
     /* Ranked Elo tiers (emblem colors from the official ladder) */
     --tier-obsidian: 12 42% 32%;
     --tier-diamond: 195 68% 38%;
@@ -301,6 +318,324 @@
   button:not([role="radio"]):not([role="combobox"]),
   a {
     @apply min-h-[44px] min-w-[44px];
+  }
+
+  .scoreboard-stage button {
+    min-height: 0 !important;
+    min-width: 0 !important;
+  }
+}
+
+.scoreboard-stage {
+  --row: var(--scoreboard-rna-row);
+  --edge: var(--scoreboard-rna-edge);
+  container-type: inline-size;
+  width: 100%;
+  overflow: hidden;
+  border: 2px solid var(--scoreboard-rule);
+  border-radius: 0.7rem;
+  background: #32161be6;
+  color: var(--scoreboard-ink);
+  font-family: var(--font-scoreboard), "Arial Narrow", Arial, sans-serif;
+  font-synthesis: none;
+  font-weight: 400;
+}
+
+.scoreboard-chrome {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(12.5rem, 1fr);
+  align-items: stretch;
+  background: #523330;
+}
+
+.scoreboard-game-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: center;
+  min-height: clamp(2.85rem, 5.4cqw, 3.6rem);
+  padding: 0.2rem clamp(0.75rem, 1.6cqw, 1.25rem);
+  background: transparent;
+  color: var(--scoreboard-gold);
+  text-shadow: 0 1px 2px #19070c;
+}
+
+.scoreboard-game-header h2,
+.scoreboard-game-header span {
+  margin: 0;
+  overflow: hidden;
+  font-size: clamp(1.15rem, 2.4cqw, 1.7rem);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.scoreboard-game-header span {
+  text-align: center;
+}
+
+.scoreboard-view-picker {
+  display: grid;
+  grid-template-columns: 2.15rem minmax(0, 1fr) 2.15rem;
+  align-items: stretch;
+  /* Inset past the scoreboard corner radius so the border is not clipped. */
+  margin: 0.4rem 0.5rem 0.4rem 0.2rem;
+  border: 1px solid var(--scoreboard-picker-border);
+  background: var(--scoreboard-picker);
+  color: var(--scoreboard-picker-text);
+}
+
+.scoreboard-view-picker button,
+.scoreboard-view-picker select {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: center;
+}
+
+.scoreboard-view-picker button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #edb194;
+  line-height: 0;
+}
+
+.scoreboard-view-picker button::before {
+  content: "";
+  display: block;
+  border: 0.38em solid transparent;
+  border-right: 0.58em solid currentColor;
+  border-left: 0;
+}
+
+.scoreboard-view-picker button:last-child::before {
+  transform: rotate(180deg);
+}
+
+.scoreboard-view-picker button:hover,
+.scoreboard-view-picker select:hover {
+  background: #835047;
+}
+
+.scoreboard-view-picker select {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0 0.15rem;
+  appearance: none;
+  font: inherit;
+  font-size: clamp(0.95rem, 2cqw, 1.2rem);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-align-last: center;
+  text-transform: uppercase;
+}
+
+.scoreboard-view-picker option {
+  background: #37262a;
+  color: #f2dbcb;
+  text-transform: none;
+}
+
+.scoreboard-list {
+  overflow-x: auto;
+  padding: clamp(0.35rem, 0.8cqw, 0.6rem) clamp(0.45rem, 1cqw, 0.85rem)
+    clamp(0.55rem, 1cqw, 0.85rem);
+  scrollbar-color: #80605e #302027;
+  scrollbar-width: thin;
+}
+
+.scoreboard-list:focus-visible,
+.scoreboard-stage button:focus-visible,
+.scoreboard-stage select:focus-visible {
+  outline: 2px solid #ffd778;
+  outline-offset: 2px;
+}
+
+.scoreboard-stage table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 0.28rem;
+  font-variant-numeric: tabular-nums;
+  table-layout: fixed;
+}
+
+.scoreboard-who {
+  width: 37.5%;
+}
+
+.scoreboard-stage th,
+.scoreboard-stage td {
+  padding: 0 0.3cqw;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.scoreboard-stage thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--scoreboard-head-bg);
+}
+
+.scoreboard-stage thead th {
+  height: clamp(2.4rem, 4.2cqw, 3.1rem);
+  border-block: 1px solid var(--scoreboard-rule);
+  color: var(--scoreboard-header);
+  font-size: clamp(0.8rem, 1.45cqw, 1.05rem);
+  font-weight: 400;
+  vertical-align: middle;
+}
+
+.scoreboard-stage thead th small {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--scoreboard-unit);
+  font-size: clamp(0.65rem, 1.05cqw, 0.8rem);
+  letter-spacing: 0.055em;
+  line-height: 1.05;
+}
+
+.scoreboard-stage thead th:first-child {
+  font-size: clamp(0.95rem, 1.7cqw, 1.2rem);
+  text-align: left;
+}
+
+.scoreboard-sort {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem 0.2rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.2;
+}
+
+.scoreboard-sort-left {
+  align-items: flex-start;
+  padding-left: clamp(0.75rem, 1.6cqw, 1.25rem);
+}
+
+.scoreboard-sort small {
+  display: block;
+}
+
+.scoreboard-stage thead th[aria-sort="ascending"] .scoreboard-sort,
+.scoreboard-stage thead th[aria-sort="descending"] .scoreboard-sort {
+  color: var(--scoreboard-gold);
+}
+
+.scoreboard-stage tbody tr {
+  --row: var(--scoreboard-rna-row);
+  --edge: var(--scoreboard-rna-edge);
+  color: var(--scoreboard-rna);
+}
+
+.scoreboard-stage tbody tr[data-team="1"] {
+  --row: var(--scoreboard-lineage-row);
+  --edge: var(--scoreboard-lineage-edge);
+  color: var(--scoreboard-lineage);
+}
+
+.scoreboard-stage tbody th,
+.scoreboard-stage tbody td {
+  height: clamp(2.15rem, 4.4cqw, 2.85rem);
+  border-block: 1px solid var(--edge);
+  background: var(--row);
+  font-size: clamp(0.95rem, 1.9cqw, 1.35rem);
+  font-weight: 400;
+}
+
+.scoreboard-stage tbody td {
+  border-left: 1px solid #382d36;
+}
+
+.scoreboard-stage tbody [data-empty] {
+  border-left-color: transparent;
+}
+
+.scoreboard-stage tbody th {
+  padding: 0 0.4rem 0 clamp(0.7rem, 1.5cqw, 1.15rem);
+  text-align: left;
+}
+
+.scoreboard-stage tbody tr:hover th,
+.scoreboard-stage tbody tr:hover td {
+  background-color: color-mix(in srgb, var(--row), #ad9992 14%);
+}
+
+.scoreboard-player {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.scoreboard-name {
+  overflow: hidden;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scoreboard-portrait {
+  display: grid;
+  width: clamp(1.45rem, 2.8cqw, 2rem);
+  height: clamp(1.45rem, 2.8cqw, 2rem);
+  flex: 0 0 clamp(1.45rem, 2.8cqw, 2rem);
+  place-items: center;
+  font-size: 1rem;
+}
+
+.scoreboard-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.scoreboard-name-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.scoreboard-name-button:hover .scoreboard-name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.scoreboard-empty {
+  margin: 0;
+  padding: 1.5rem 1rem;
+  color: var(--scoreboard-header);
+  font-size: 1rem;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .scoreboard-chrome {
+    grid-template-columns: 1fr;
+  }
+
+  .scoreboard-view-picker {
+    margin: 0 0.45rem 0.4rem;
+  }
+
+  .scoreboard-stage table {
+    min-width: 36rem;
   }
 }
 

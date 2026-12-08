@@ -15,7 +15,13 @@ import type {
 /** Local faction headshot. Team 0 is RNA and team 1 is Lineage. */
 export function racePortraitSrc(race: RankedRace, team: RankedTeamId): string {
   const side = team === 0 ? "rna" : "lineage";
-  return `/races/${side}_${race.toLowerCase()}.webp`;
+  return `/races/graphics_race_beauty_${side}_${race.toLowerCase()}.png`;
+}
+
+/** Small in-game scoreboard icon. Team 0 is RNA and team 1 is Lineage. */
+export function raceIconSrc(race: RankedRace, team: RankedTeamId): string {
+  const side = team === 0 ? "rna" : "lineage";
+  return `/races/icons/btn_race_${side}_${race.toLowerCase()}.png`;
 }
 
 /** Known races named on a series or map seat, in file order. */

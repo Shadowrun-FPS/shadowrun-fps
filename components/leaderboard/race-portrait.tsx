@@ -30,7 +30,7 @@ export const RacePortrait = memo(function RacePortrait({
       width={size}
       height={size}
       loading="lazy"
-      className="shrink-0 rounded-md object-cover"
+      className="shrink-0 rounded-full object-cover"
       style={{ width: size, height: size }}
     />
   );
