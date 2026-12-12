@@ -12,6 +12,7 @@ const portableLauncherCacheBust =
 /**
  * Portable launcher — object at bucket root (`Shadowrun FPS Launcher.exe`), not under `launcher/`.
  * Same resource as https://downloads.shadowrunfps.com/Shadowrun%20FPS%20Launcher.exe (optional `?v=` from env).
+ * /api/download redirects here (next.config.js) so the file is not proxied through Vercel.
  */
 export const PORTABLE_LAUNCHER_URL =
   portableLauncherCacheBust.length > 0

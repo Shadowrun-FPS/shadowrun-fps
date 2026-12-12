@@ -1,6 +1,5 @@
 import { ChevronDown } from "lucide-react";
 import { Metadata } from "next";
-import { getServerSession } from "next-auth";
 import DownloadButton from "@/components/download-button";
 import { HomeBento } from "@/components/home-bento";
 import { HomeAboutSection } from "@/components/home-about-section";
@@ -11,14 +10,14 @@ import { VisibleMount } from "@/components/visible-mount";
 import { HomeClientExtras } from "@/components/home/home-client-extras";
 import { HomeFloatingPlayer } from "@/components/home/home-floating-player";
 import { HeroLogo } from "@/components/home/hero-logo";
-import { authOptions } from "@/lib/auth";
 import { HERO_BACKGROUND_SRC } from "@/lib/hero-assets";
 import { ogImages } from "@/lib/og-images";
-import { canManageContent } from "@/lib/security-config";
 
-// ISR: revalidate every 5 minutes as a fallback.
-// On-demand revalidation via revalidatePath("/") fires immediately when
-// an admin updates the featured broadcast, so stale HTML is rarely served.
+// Public HTML is cached for five minutes. Reading the login session here
+// would mark `/` dynamic and send every visit through origin transfer.
+// Broadcast edits still call revalidatePath("/") so the cache updates immediately.
+// Fail the build if a dynamic API (cookies, headers, session) sneaks back in.
+export const dynamic = "error";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
@@ -66,10 +65,7 @@ const schemaData = {
   image: "https://www.shadowrunfps.com/og/home.jpg",
 };
 
-export default async function Home() {
-  const session = await getServerSession(authOptions);
-  const canEditBroadcast = canManageContent(session?.user);
-
+export default function Home() {
   return (
     <>
       {/*
@@ -179,7 +175,7 @@ export default async function Home() {
                   <HomeSectionHeading className="mb-0 w-full">
                     Broadcast
                   </HomeSectionHeading>
-                  <HomeClientExtras canEditBroadcast={canEditBroadcast} />
+                  <HomeClientExtras />
                 </div>
               </ScrollReveal>
               <div className="mt-2 sm:mt-4">

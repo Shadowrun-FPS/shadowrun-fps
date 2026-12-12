@@ -56,7 +56,22 @@ const nextConfig = {
         root: __dirname, // Explicitly set workspace root to silence multiple lockfiles warning
     },
     async redirects() {
+        const portableCacheBust =
+            process.env.NEXT_PUBLIC_PORTABLE_LAUNCHER_CACHE_BUST?.trim() ?? "";
+        // Keep in sync with PORTABLE_LAUNCHER_URL in lib/download-urls.ts.
+        // Served at the edge so /api/download never streams the launcher through a function.
+        const portableLauncher =
+            "https://downloads.shadowrunfps.com/Shadowrun%20FPS%20Launcher.exe" +
+            (portableCacheBust
+                ? `?v=${encodeURIComponent(portableCacheBust)}`
+                : "");
+
         return [
+            {
+                source: "/api/download",
+                destination: portableLauncher,
+                permanent: true,
+            },
             {
                 source: "/docs/troubleshoot",
                 destination: "/troubleshoot",

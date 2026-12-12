@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useSession } from "next-auth/react";
 
 const FeaturedBroadcastEditor = dynamic(
   () =>
@@ -10,15 +11,17 @@ const FeaturedBroadcastEditor = dynamic(
   { ssr: false }
 );
 
-export function HomeClientExtras({
-  canEditBroadcast,
-}: {
-  canEditBroadcast: boolean;
-}) {
-  return (
-    <>
-      {canEditBroadcast ? <FeaturedBroadcastEditor /> : null}
-    </>
-  );
-}
+/**
+ * The public homepage must not read the session on the server, or Vercel
+ * cannot cache it. Signed-in visitors load the editor here; it checks
+ * content permission itself and renders nothing for everyone else.
+ */
+export function HomeClientExtras() {
+  const { status } = useSession();
 
+  if (status !== "authenticated") {
+    return null;
+  }
+
+  return <FeaturedBroadcastEditor />;
+}
