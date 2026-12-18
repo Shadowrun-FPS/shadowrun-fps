@@ -57,7 +57,7 @@ export async function generateMetadata({
   }
   const summary = matchShareSummary(series);
   const title = `${summary.maps}: ${summary.score}`;
-  const description = `Shadowrun FPS ranked ${summary.kind} on ${summary.maps}, ${summary.day}. ${summary.score}.`;
+  const description = `Shadowrun FPS ranked ${summary.kind} on ${summary.maps}, ${summary.when}. ${summary.score}.`;
   const path = `/matches/${series.id}`;
 
   return {
@@ -108,7 +108,7 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{summary.score}</h1>
           <p className="text-sm text-muted-foreground">
-            Ranked {summary.kind} on {summary.day}
+            Ranked {summary.kind}, {summary.when}
           </p>
         </div>
         <PageLinkButton path={path} />
