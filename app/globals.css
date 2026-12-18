@@ -320,7 +320,8 @@
     @apply min-h-[44px] min-w-[44px];
   }
 
-  .scoreboard-stage button {
+  .scoreboard-stage button,
+  .scoreboard-stage a {
     min-height: 0 !important;
     min-width: 0 !important;
   }
@@ -579,7 +580,44 @@
   gap: 0.55rem;
 }
 
+.scoreboard-ident {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.scoreboard-elo {
+  flex: none;
+  margin-left: auto;
+  color: var(--scoreboard-ink);
+  font-size: 0.85em;
+}
+
+.scoreboard-elo[data-tone="up"] {
+  color: #8ec5ff;
+}
+
+.scoreboard-elo[data-tone="down"] {
+  color: #ff8f87;
+}
+
+/* The player whose page is open. */
+.scoreboard-stage tbody tr[data-focused] {
+  --row: rgba(116, 128, 176, 0.72);
+  --edge: var(--scoreboard-gold);
+  color: var(--scoreboard-ink);
+}
+
+.scoreboard-stage tbody tr[data-focused][data-team="1"] {
+  --row: rgba(196, 116, 90, 0.6);
+  --edge: var(--scoreboard-gold);
+  color: var(--scoreboard-ink);
+}
+
 .scoreboard-name {
+  max-width: 100%;
   overflow: hidden;
   line-height: 1.35;
   text-overflow: ellipsis;
@@ -636,6 +674,95 @@
 
   .scoreboard-stage table {
     min-width: 36rem;
+  }
+}
+
+/* Fingers need bigger targets than a mouse: the stat view arrows and name. */
+@media (max-width: 760px), (pointer: coarse) {
+  .scoreboard-view-picker {
+    grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+    grid-template-rows: 2.75rem;
+  }
+
+  /* Phones have no hover, so show the press. */
+  .scoreboard-view-picker button:active,
+  .scoreboard-view-picker select:active {
+    background: #9a5a4d;
+  }
+
+  .scoreboard-view-picker button {
+    touch-action: manipulation;
+  }
+}
+
+/* Narrow scoreboards: the name and the first three stats fit without scrolling,
+   and the name stays put while the other stats scroll past. */
+@container (max-width: 35rem) {
+  .scoreboard-stage table {
+    width: var(--narrow-table);
+    min-width: 100%;
+  }
+
+  .scoreboard-stage .scoreboard-who {
+    width: var(--narrow-who);
+  }
+
+  .scoreboard-stage .scoreboard-stat {
+    width: var(--narrow-stat);
+  }
+
+  .scoreboard-stage .scoreboard-slot {
+    width: 0;
+  }
+
+  .scoreboard-stage thead th[aria-hidden],
+  .scoreboard-stage tbody [data-empty] {
+    display: none;
+  }
+
+  .scoreboard-stage .scoreboard-list {
+    padding-inline: 0;
+  }
+
+  .scoreboard-stage thead th:first-child,
+  .scoreboard-stage tbody th {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+
+  .scoreboard-stage thead th:first-child {
+    background: var(--scoreboard-head-bg);
+  }
+
+  .scoreboard-stage tbody th,
+  .scoreboard-stage tbody tr:hover th {
+    padding: 0 0.3rem 0 0.45rem;
+    background: linear-gradient(var(--row), var(--row)), #32161b;
+  }
+
+  .scoreboard-stage tbody th,
+  .scoreboard-stage tbody td {
+    height: 2.6rem;
+  }
+
+  .scoreboard-sort-left {
+    padding-left: 0.45rem;
+  }
+
+  .scoreboard-player {
+    gap: 0.35rem;
+  }
+
+  .scoreboard-ident {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .scoreboard-elo {
+    margin-left: 0;
+    line-height: 1.1;
   }
 }
 

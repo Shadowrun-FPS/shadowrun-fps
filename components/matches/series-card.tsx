@@ -8,6 +8,7 @@ import { ChevronDown, Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ScoreboardPlaceholder } from "@/components/matches/scoreboard-placeholder";
 import { RANKED_TEAM_LABELS } from "@/lib/leaderboard-stats";
 import { formatMatchDateTime } from "@/lib/match-date";
 import { loadSeriesDetail } from "@/lib/series-detail";
@@ -20,20 +21,6 @@ import type {
 } from "@/types";
 
 const loadGameTabs = () => import("./series-game-tabs").then((module) => module.SeriesGameTabs);
-
-/** Holds roughly a scoreboard's height, so the page moves as little as possible. */
-function ScoreboardPlaceholder({ rosterLabel = "4v4" }: { rosterLabel?: string }) {
-  const seats = (Number.parseInt(rosterLabel, 10) || 4) * 2;
-  return (
-    <div
-      className="animate-pulse rounded-md bg-muted/30"
-      // A scoreboard is a fixed header plus one row per player.
-      style={{ height: `${9.5 + seats * 2.55}rem` }}
-      role="status"
-      aria-label="Loading scoreboard"
-    />
-  );
-}
 
 const SeriesGameTabs = dynamic(loadGameTabs, { loading: () => <ScoreboardPlaceholder /> });
 
@@ -78,7 +65,7 @@ function MapThumb({
         sizes="96px"
         priority={priority}
         {...(priority ? { loading: "eager" as const } : { loading: "lazy" as const })}
-        className="origin-[68%_42%] scale-[1.7] object-cover object-[68%_42%]"
+        className="object-cover"
       />
     </div>
   );
