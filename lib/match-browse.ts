@@ -51,7 +51,7 @@ export function filterMatchSeries(
 }
 
 export function seriesMatchesFocus(
-  series: RankedMatchSeriesSummary,
+  series: { id: string; games: readonly { id: string }[] },
   focusId: string | null,
 ): boolean {
   if (!focusId) return false;

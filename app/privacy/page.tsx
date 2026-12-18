@@ -21,6 +21,8 @@ export const metadata: Metadata = {
     title: "Privacy Policy | Shadowrun FPS",
     description: DESCRIPTION,
     url: "https://www.shadowrunfps.com/privacy",
+    siteName: "Shadowrun FPS",
+    locale: "en_US",
     type: "website",
     images: ogImages("privacy"),
   },

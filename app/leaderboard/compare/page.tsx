@@ -53,6 +53,7 @@ export async function generateMetadata({
   const params = await searchParams;
   let names: string[] = [];
   let sharePath = CANONICAL_PATH;
+  let cardPath: string | null = null;
   try {
     const data = await getLeaderboard();
     if (data) {
@@ -63,6 +64,7 @@ export async function generateMetadata({
       names = namesFor(data, query.playerIds, ladder);
       if (names.length >= 2) {
         sharePath = compareHref({ ...emptyCompareQuery(), playerIds: query.playerIds }, ladder, sizeLabel);
+        cardPath = `/api/og/compare?${new URLSearchParams({ players: query.playerIds.join(","), ladder })}`;
       }
     }
   } catch (error) {
@@ -72,9 +74,13 @@ export async function generateMetadata({
   const named = names.length >= 2;
   const title = named ? versusTitle(names) : PAGE_TITLE;
   const description = named
-    ? `Side-by-side ranked records for ${listedNames(names)}.`
+    ? `Side-by-side Shadowrun FPS ranked records for ${listedNames(names)}.`
     : PAGE_DESCRIPTION;
   const brandedTitle = `${title} | Shadowrun FPS`;
+  // A shared comparison gets a card with its players on it.
+  const images = named && cardPath
+    ? [{ url: `${SITE_URL}${cardPath}`, width: 1200, height: 630, alt: title }]
+    : ogImages("leaderboard");
 
   return {
     title: { absolute: brandedTitle },
@@ -90,13 +96,13 @@ export async function generateMetadata({
       siteName: "Shadowrun FPS",
       locale: "en_US",
       type: "website",
-      images: ogImages("leaderboard"),
+      images,
     },
     twitter: {
       card: "summary_large_image",
       title: brandedTitle,
       description,
-      images: ogImages("leaderboard"),
+      images,
       creator: "@ShadowrunFPS",
     },
   };

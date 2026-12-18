@@ -13,14 +13,14 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   title: "Community Events and Announcements",
   description:
-    "Announcements, community nights, and schedules for Shadowrun FPS, the 2007 FASA Studios multiplayer shooter.",
+    "Announcements, community nights, and schedules for Shadowrun FPS, the 2007 FASA Studio multiplayer shooter.",
   alternates: {
     canonical: "/events",
   },
   openGraph: {
     title: "Shadowrun FPS Community Events and Announcements",
     description:
-      "Announcements, community nights, and schedules for Shadowrun FPS, the 2007 FASA Studios multiplayer shooter.",
+      "Announcements, community nights, and schedules for Shadowrun FPS, the 2007 FASA Studio multiplayer shooter.",
     url: "https://www.shadowrunfps.com/events",
     siteName: "Shadowrun FPS",
     locale: "en_US",
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Shadowrun FPS Community Events and Announcements",
     description:
-      "Announcements, community nights, and schedules for Shadowrun FPS, the 2007 FASA Studios multiplayer shooter.",
+      "Announcements, community nights, and schedules for Shadowrun FPS, the 2007 FASA Studio multiplayer shooter.",
     images: ogImages("events"),
   },
 };

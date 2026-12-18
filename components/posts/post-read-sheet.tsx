@@ -11,6 +11,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { PageLinkButton } from "@/components/ui/page-link-button";
 import { isUpcomingPost } from "@/lib/post-date";
 import type { Post } from "@/types";
 
@@ -52,7 +53,10 @@ export function PostReadSheet({ post, onOpenChange }: PostReadSheetProps) {
                 <SheetDescription>By {post.author}</SheetDescription>
               </SheetHeader>
               {/* The sheet only opens in the browser, so "today" is the reader's. */}
-              {isUpcomingPost(post) ? <AddToCalendar post={post} /> : null}
+              <div className="flex flex-wrap items-center gap-2">
+                <PageLinkButton path={`/events/${post._id}`} />
+                {isUpcomingPost(post) ? <AddToCalendar post={post} /> : null}
+              </div>
               {post.description ? (
                 <p className="whitespace-pre-line break-words text-base leading-relaxed text-foreground/90">
                   {post.description}

@@ -4,7 +4,6 @@ import { notFound, redirect } from "next/navigation";
 import { PlayerStats } from "@/components/players/player-stats";
 import { getLeaderboard } from "@/lib/leaderboard";
 import { payloadForPlayer } from "@/lib/leaderboard-slices";
-import { ogImages } from "@/lib/og-images";
 import { findLadderProfile } from "@/lib/player-sheet";
 import { lookupPlayer, playerDirectory, playerStatsPath } from "@/lib/player-slug";
 import { safeLog } from "@/lib/security";
@@ -43,7 +42,7 @@ function namedPlayer(data: LeaderboardPayload, playerId: string) {
 }
 
 function playerDescription(player: LeaderboardPlayer, ladder: RankedLadderId): string {
-  return `${player.name}, ${ladderLabel(ladder)} rank ${player.rank}, Elo ${formatElo(player.elo)}, record ${player.wins}–${player.losses}. Ranked career and race stats.`;
+  return `${player.name}, ${ladderLabel(ladder)} rank ${player.rank}, Elo ${formatElo(player.elo)}, record ${player.wins}–${player.losses}. Shadowrun FPS career and race stats.`;
 }
 
 export async function generateMetadata({
@@ -69,10 +68,6 @@ export async function generateMetadata({
   const description = playerDescription(player, named.ladder);
   const canonical = `/players/${found.slug}`;
   const brandedTitle = `${player.name} | Shadowrun FPS`;
-  const images = ogImages("leaderboard").map((image) => ({
-    ...image,
-    alt: `${player.name} ranked stats on Shadowrun FPS`,
-  }));
 
   return {
     title: { absolute: brandedTitle },
@@ -89,13 +84,11 @@ export async function generateMetadata({
       locale: "en_US",
       type: "profile",
       username: player.name,
-      images,
     },
     twitter: {
       card: "summary_large_image",
       title: brandedTitle,
       description,
-      images,
       creator: "@ShadowrunFPS",
     },
   };

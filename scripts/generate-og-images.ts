@@ -5,13 +5,16 @@
  * Matches is generated with the set and stays unwired until that page is public.
  * Leaderboard uses the same stone page wordmark as the in-page hero.
  *
+ * Also the backdrops for the cards drawn per player and per match (lib/og-card.tsx):
+ * plate.jpg and one per map in maps/. The renderer there cannot read webp.
+ *
  * Subtitles are set in Cinzel Medium (SIL OFL, see scripts/fonts/OFL.txt).
  */
-import { mkdir, stat } from "node:fs/promises";
+import { mkdir, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fontkit from "fontkit";
-import sharp, { type OverlayOptions } from "sharp";
+import sharp, { type OverlayOptions, type Sharp } from "sharp";
 import { OG_CARDS, OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH, type OgCardKey } from "../lib/og-images";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -63,7 +66,7 @@ const CARDS: Record<OgCardKey, CardSpec> = {
   },
   troubleshooting: {
     wordmark: "public/page_logos/troubleshooting.webp",
-    subtitle: "GFWL, NAT, and crash fixes",
+    subtitle: "Install, connection and crash fixes",
     markWidth: PAGE_MARK_WIDTH,
     showBrand: true,
   },
@@ -182,9 +185,10 @@ function subtitleSvg(text: string, fontSize: number): {
 }
 
 async function rasterSubtitle(text: string): Promise<RasterText> {
-  let fontSize = 28;
+  // Large enough to read once Discord or X shrinks the card to a few hundred pixels.
+  let fontSize = 44;
   let drawn = subtitleSvg(text, fontSize);
-  while (drawn.width > 900 && fontSize > 18) {
+  while (drawn.width > 1100 && fontSize > 30) {
     fontSize -= 1;
     drawn = subtitleSvg(text, fontSize);
   }
@@ -305,10 +309,54 @@ async function buildPlayerArtwork(): Promise<void> {
   console.log(`player-artwork.jpg  ${Math.round(info.size / 1024)} KB`);
 }
 
+/** The city plate with the wordmark already on it, for cards drawn per page. */
+async function brandLayers(): Promise<OverlayOptions[]> {
+  const brand = await prepareMark(STONE_WORDMARK, BRAND_MARK_WIDTH);
+  const width = (await sharp(brand).metadata()).width ?? BRAND_MARK_WIDTH;
+  const left = centeredLeft(width);
+  return [
+    { input: await markShadow(brand), left, top: BRAND_TOP + 5 },
+    { input: brand, left, top: BRAND_TOP },
+  ];
+}
+
+async function writeBackdrop(base: Sharp, name: string): Promise<void> {
+  const output = path.join(OUT_DIR, name);
+  await base
+    .composite(await brandLayers())
+    .jpeg({ quality: 82, mozjpeg: true })
+    .toFile(output);
+  const info = await stat(output);
+  console.log(`${name}  ${Math.round(info.size / 1024)} KB`);
+}
+
+/** Darkens the map art enough for white text anywhere on it. */
+function mapScrimSvg(): Buffer {
+  return Buffer.from(
+    `<svg width="${WIDTH}" height="${HEIGHT}" xmlns="http://www.w3.org/2000/svg"><rect width="${WIDTH}" height="${HEIGHT}" fill="#020617" fill-opacity="0.66"/></svg>`
+  );
+}
+
+async function buildBackdrops(plate: Buffer): Promise<void> {
+  await writeBackdrop(sharp(plate), "plate.jpg");
+  await mkdir(path.join(OUT_DIR, "maps"), { recursive: true });
+  const mapDir = path.join(ROOT, "public/maps");
+  for (const file of (await readdir(mapDir)).sort()) {
+    if (!/^map_.+\.webp$/.test(file)) continue;
+    const art = await sharp(path.join(mapDir, file))
+      .resize(WIDTH, HEIGHT, { fit: "cover" })
+      .composite([{ input: mapScrimSvg(), blend: "over" }])
+      .png()
+      .toBuffer();
+    await writeBackdrop(sharp(art), `maps/${file.replace(/\.webp$/, ".jpg")}`);
+  }
+}
+
 async function main(): Promise<void> {
   await mkdir(OUT_DIR, { recursive: true });
   await buildPlayerArtwork();
   const plate = await buildPlate();
+  await buildBackdrops(plate);
   const keys = Object.keys(CARDS) as OgCardKey[];
 
   for (const key of keys) {

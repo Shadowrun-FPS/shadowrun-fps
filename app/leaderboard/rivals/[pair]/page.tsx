@@ -8,7 +8,6 @@ import { ladderRoster, parseRankedLadder } from "@/lib/ranked-ladder";
 import { DEFAULT_ROSTER_LABEL, ladderForRoster } from "@/lib/roster-size";
 import { PLAYER_ID_PATTERN } from "@/lib/rivals/config";
 import { parsePairParam } from "@/lib/rivals/pairs";
-import { ogImages } from "@/lib/og-images";
 import { safeLog } from "@/lib/security";
 import type { LeaderboardPayload } from "@/types";
 import { jsonLd } from "@/lib/json-ld";
@@ -17,7 +16,7 @@ export const revalidate = 60;
 
 const SITE_URL = "https://www.shadowrunfps.com";
 const RIVALS_PATH = "/leaderboard/rivals";
-const PAGE_DESCRIPTION = "Recorded opposing-team series between two ranked players.";
+const PAGE_DESCRIPTION = "Shadowrun FPS ranked series between two players on opposing teams.";
 
 function requestedPlayer(value: string | string[] | undefined): string | null {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -68,7 +67,7 @@ export async function generateMetadata({
   const named = names.length === 2;
   const title = named ? `${names[0]} vs ${names[1]}` : "Rivalry";
   const description = named
-    ? `Recorded opposing-team series between ${names[0]} and ${names[1]}.`
+    ? `Shadowrun FPS ranked series with ${names[0]} and ${names[1]} on opposing teams.`
     : PAGE_DESCRIPTION;
   const brandedTitle = `${title} | Shadowrun FPS`;
   const viewer = requestedPlayer(query.player);
@@ -89,13 +88,11 @@ export async function generateMetadata({
       siteName: "Shadowrun FPS",
       locale: "en_US",
       type: "website",
-      images: ogImages("leaderboard"),
     },
     twitter: {
       card: "summary_large_image",
       title: brandedTitle,
       description,
-      images: ogImages("leaderboard"),
       creator: "@ShadowrunFPS",
     },
   };

@@ -16,7 +16,8 @@ export const revalidate = 60;
 const SITE_URL = "https://www.shadowrunfps.com";
 const CANONICAL_PATH = "/leaderboard/rivals";
 const PAGE_TITLE = "Rivals";
-const PAGE_DESCRIPTION = "Opposing-team rivalries from recorded ranked matches.";
+const PAGE_DESCRIPTION =
+  "Shadowrun FPS rivalries: who faces whom in ranked matches, and who comes out ahead.";
 
 function requestedPlayer(value: string | string[] | undefined): string | null {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -54,7 +55,7 @@ export async function generateMetadata({
 
   const title = name ? `${name}'s Rivals` : PAGE_TITLE;
   const description = name
-    ? `Opposing-team rivalries for ${name} from recorded ranked matches.`
+    ? `${name}'s Shadowrun FPS rivals, from recorded ranked matches.`
     : PAGE_DESCRIPTION;
   const brandedTitle = `${title} | Shadowrun FPS`;
   const sharePath = name && playerId ? `${CANONICAL_PATH}?player=${playerId}` : CANONICAL_PATH;

@@ -51,6 +51,10 @@ export default function DownloadPage() {
         <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           Installation
         </h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">
+          This launcher installs <strong className="font-semibold text-foreground">Shadowrun 1.5</strong>,
+          the free community release of the 2007 shooter, without Games for Windows Live.
+        </p>
         <p className="mt-2 text-sm text-muted-foreground">
           Release notes are posted in the{" "}
           <a

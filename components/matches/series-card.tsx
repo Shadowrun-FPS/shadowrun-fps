@@ -8,6 +8,7 @@ import { ChevronDown, Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PageLinkButton } from "@/components/ui/page-link-button";
 import { ScoreboardPlaceholder } from "@/components/matches/scoreboard-placeholder";
 import { RANKED_TEAM_LABELS } from "@/lib/leaderboard-stats";
 import { formatMatchDateTime } from "@/lib/match-date";
@@ -212,6 +213,9 @@ export const SeriesCard = memo(function SeriesCard({
         >
           {hasOpened ? (
             <div className="border-t border-border p-3 sm:p-4">
+              <div className="mb-3 flex justify-end">
+                <PageLinkButton path={`/matches/${series.id}`} />
+              </div>
               {details ? (
                 <SeriesGameTabs
                   series={details}

@@ -59,6 +59,8 @@ const pageTitles: Record<
 
 export function DocHero() {
   const pathname = usePathname();
+  // A single match or post brings its own heading.
+  if (pathname && /^\/(matches|events)\/./.test(pathname)) return null;
   const pageInfo = pathname?.startsWith("/leaderboard/compare")
     ? pageTitles["/leaderboard/compare"]
     : pathname?.startsWith("/leaderboard/rivals")

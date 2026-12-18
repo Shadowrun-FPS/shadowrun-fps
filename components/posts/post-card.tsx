@@ -1,6 +1,7 @@
 "use client";
 
 import { ExternalLink } from "lucide-react";
+import Link from "next/link";
 import { memo } from "react";
 import { AddToCalendar } from "@/components/posts/add-to-calendar";
 import { PostCoverImage } from "@/components/posts/post-cover-image";
@@ -136,6 +137,15 @@ function PostCardComponent({
 
         <div className="mt-auto flex items-center justify-between gap-3 pt-1 text-xs text-muted-foreground sm:text-sm">
           <span className="min-w-0 truncate font-medium">By {post.author}</span>
+          {hasLink ? (
+            // Above the card-wide title link, so it can be pressed on its own.
+            <Link
+              href={`/events/${post._id}`}
+              className="relative z-10 ml-auto inline-flex shrink-0 items-center font-medium underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Details<span className="sr-only"> about {title}</span>
+            </Link>
+          ) : null}
           <span className="inline-flex shrink-0 items-center gap-1 font-medium text-primary">
             {hasLink ? (
               <>

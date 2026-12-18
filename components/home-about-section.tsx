@@ -4,7 +4,7 @@ const TIMELINE = [
   {
     year: "2007",
     title: "Shadowrun FPS ships",
-    body: "FASA Studios releases the cross-platform arena shooter on Xbox 360 and Windows Vista.",
+    body: "FASA Studio releases the cross-platform arena shooter on Xbox 360 and Windows Vista.",
   },
   {
     year: "Community",
@@ -21,6 +21,15 @@ const TIMELINE = [
 export function HomeAboutSection() {
   return (
     <div className="mx-auto max-w-5xl">
+      <HomeSectionHeading id="shadowrun-1-5">What is Shadowrun 1.5?</HomeSectionHeading>
+
+      <p className="mx-auto mb-14 max-w-3xl text-center text-base leading-relaxed text-muted-foreground sm:text-lg">
+        The community release of the 2007 shooter for PC. It does away with Games for
+        Windows Live and adds a new launcher, restored online multiplayer, dedicated
+        servers, gameplay improvements and ranked matches. It is free: sign in with
+        Discord, join the community server and play.
+      </p>
+
       <HomeSectionHeading>Why this hub exists</HomeSectionHeading>
 
       <p className="mx-auto mb-10 max-w-3xl text-center text-lg font-medium leading-relaxed text-foreground sm:text-xl md:text-2xl">
