@@ -62,6 +62,7 @@ function StatGroup({
  * is grouped into plain label/value lists instead of a wall of equal tiles.
  */
 export function CareerStats({ career }: { career: LeaderboardPlayer }) {
+  const peakElo = career.peakElo ?? career.elo;
   const avgBonus =
     career.avgBonus ?? perStatsMatch(career.totals.scoreboardBonus, career.statsMatches);
   const avgResurrects =
@@ -71,9 +72,9 @@ export function CareerStats({ career }: { career: LeaderboardPlayer }) {
     <div className="space-y-5">
       <div className="grid grid-cols-3 divide-x divide-border/60">
         <Headline
-          label="Elo"
-          value={formatElo(career.elo)}
-          sub={`Peak ${formatElo(career.peakElo ?? career.elo)}`}
+          label="Peak Elo"
+          value={formatElo(peakElo)}
+          sub={peakElo > career.elo ? `${formatElo(peakElo - career.elo)} above now` : "Current high"}
         />
         <Headline
           label="Win %"

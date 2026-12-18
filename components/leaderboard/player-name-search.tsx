@@ -197,7 +197,7 @@ export function PlayerNameSearch({
                   role="option"
                   aria-selected={isActive}
                   className={cn(
-                    "flex w-full items-center rounded-md px-2.5 py-2 text-left text-sm transition-colors",
+                    "flex w-full items-center rounded-md px-2.5 py-2 text-left text-sm transition-colors max-md:min-h-[2.75rem]",
                     isActive
                       ? "bg-muted text-foreground"
                       : "text-foreground hover:bg-muted/60",

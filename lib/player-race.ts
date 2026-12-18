@@ -1,3 +1,4 @@
+import { sharedPlaces } from "@/lib/leaderboard-stats";
 import { isRankedRace } from "@/lib/ranked-race";
 import { RANKED_RACES } from "@/types";
 import type {
@@ -434,6 +435,21 @@ function compareRaceRows(
     default:
       return first.rank - second.rank;
   }
+}
+
+/** The number beside each player in a race standing, for the current sort. */
+export function racePlaces(
+  rows: readonly RaceLeaderboardRow[],
+  key: LeaderboardSort["key"],
+): Map<string, number> {
+  if (key === "wins" || key === "winRate" || key === "kd") {
+    return sharedPlaces(
+      rows,
+      (row) => row.player.id,
+      (row) => row[key] ?? Number.NEGATIVE_INFINITY,
+    );
+  }
+  return new Map(rows.map((row) => [row.player.id, row.rank]));
 }
 
 /** Column sort for a race standing. Ties keep the maps, win rate, K/D rank. */

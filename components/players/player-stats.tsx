@@ -1,20 +1,19 @@
 "use client";
 
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, Flame, GitCompare } from "lucide-react";
-import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 
 import { EloChange } from "@/components/leaderboard/elo-change";
-import { LadderSwitch } from "@/components/leaderboard/ladder-switch";
+import { LadderCards } from "@/components/leaderboard/ladder-cards";
 import { MatchResults } from "@/components/leaderboard/match-results";
 import { RaceMark } from "@/components/leaderboard/race-mark";
 import { RacePortrait } from "@/components/leaderboard/race-portrait";
 import { RankTierMark } from "@/components/leaderboard/rank-tier-mark";
 import { StatCell } from "@/components/leaderboard/stat-cell";
 import { CareerStats } from "@/components/players/career-stats";
+import { PlayerActionButtons } from "@/components/players/player-action-buttons";
 import { Button } from "@/components/ui/button";
 import { LocalDateTime } from "@/components/local-date-time";
-import { compareHref, emptyCompareQuery } from "@/lib/compare/query";
 import {
   didPlayerWin,
   formatBonus,
@@ -26,7 +25,7 @@ import {
 } from "@/lib/leaderboard-stats";
 import { orderRaces, portraitTeam, raceBreakdowns, raceStandings } from "@/lib/player-race";
 import { combinedRaceCounts, findLadderProfile, sheetHistoryMatches } from "@/lib/player-sheet";
-import { rivalsOverviewHref } from "@/lib/rivals/links";
+import { ladderLabel } from "@/lib/ranked-ladder";
 import { cn } from "@/lib/utils";
 import type {
   LeaderboardMatch,
@@ -41,6 +40,10 @@ const GAMES_PAGE_SIZE = 8;
 interface PlayerStatsProps {
   data: LeaderboardPayload;
   playerId: string;
+  /** How many players each ladder ranks. `data` only holds this player's circle. */
+  ladderSizes: Record<RankedLadderId, number>;
+  /** Player page address by id, for the names in a match. */
+  playerPaths: Readonly<Record<string, string>>;
 }
 
 function raceLabel(race: RankedRace, team: 0 | 1) {
@@ -52,7 +55,12 @@ function raceLabel(race: RankedRace, team: 0 | 1) {
   );
 }
 
-export const PlayerStats = memo(function PlayerStats({ data, playerId }: PlayerStatsProps) {
+export const PlayerStats = memo(function PlayerStats({
+  data,
+  playerId,
+  ladderSizes,
+  playerPaths,
+}: PlayerStatsProps) {
   const teamProfile = findLadderProfile(data.ladders.team, playerId);
   const duoProfile = findLadderProfile(data.ladders["2v2"], playerId);
   const player = teamProfile ?? duoProfile;
@@ -161,24 +169,13 @@ export const PlayerStats = memo(function PlayerStats({ data, playerId }: PlayerS
           </h1>
         </div>
         {career && careerIsPublic ? (
-          <p className="text-sm text-muted-foreground">Rank {career.rank}</p>
+          <p className="text-sm text-muted-foreground">
+            Rank {career.rank} of {ladderSizes[careerLadder]} in {ladderLabel(careerLadder)}
+          </p>
         ) : (
           <p className="sr-only">Career stats for a player who is not on the public leaderboard.</p>
         )}
-        <nav aria-label="More about this player" className="grid grid-cols-2 gap-2">
-          <Button asChild variant="outline" size="sm" className="h-11 sm:h-9">
-            <Link href={rivalsOverviewHref(player.id, careerLadder)}>
-              <Flame size={16} aria-hidden="true" />
-              Rivals
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm" className="h-11 sm:h-9">
-            <Link href={compareHref({ ...emptyCompareQuery(), playerIds: [player.id] }, careerLadder)}>
-              <GitCompare size={16} aria-hidden="true" />
-              Compare
-            </Link>
-          </Button>
-        </nav>
+        <PlayerActionButtons playerId={player.id} ladder={careerLadder} />
       </header>
 
       {selectedMatch ? (
@@ -201,18 +198,24 @@ export const PlayerStats = memo(function PlayerStats({ data, playerId }: PlayerS
             match={selectedMatch}
             focusedPlayerId={player.id}
             playerById={selectedMatchStandings}
+            playerPaths={playerPaths}
           />
         </div>
       ) : (
         <>
-          {ladderChoices.length > 1 ? (
-            <LadderSwitch ladder={careerLadder} onChange={setPickedLadder} />
-          ) : null}
+          <LadderCards
+            cards={ladderChoices.map((id) => ({
+              ladder: id,
+              profile: id === "2v2" ? duoProfile : teamProfile,
+            }))}
+            ladder={careerLadder}
+            onChange={setPickedLadder}
+          />
 
           {career ? (
             <section className="space-y-2">
               <h2 className="text-sm font-medium">
-                {careerLadder === "2v2" ? "2v2 career" : "Team career"}
+                {ladderLabel(careerLadder)} career
               </h2>
               <CareerStats career={career} />
             </section>
@@ -222,7 +225,7 @@ export const PlayerStats = memo(function PlayerStats({ data, playerId }: PlayerS
             <h2 className="text-sm font-medium">Races</h2>
             <p className="text-xs text-muted-foreground">
               {raceCounts
-                ? "Team and 2v2 counted together."
+                ? "Both ladders counted together."
                 : "No race data for this player yet."}
             </p>
             <div className="grid grid-cols-2 gap-2">

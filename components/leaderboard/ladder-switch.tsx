@@ -5,7 +5,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { parseRankedLadder } from "@/lib/ranked-ladder";
 import { DEFAULT_ROSTER_LABEL } from "@/lib/roster-size";
-import { SlidingTabs } from "@/components/ui/sliding-tabs";
 import type { RankedLadderId } from "@/types";
 
 interface RankedScopeValue {
@@ -63,27 +62,4 @@ export function useRankedLadder(): [RankedLadderId, (next: RankedLadderId) => vo
   );
 
   return [ladder, setLadder];
-}
-
-const OPTIONS: { id: RankedLadderId; label: string }[] = [
-  { id: "team", label: "Team" },
-  { id: "2v2", label: "2v2" },
-];
-
-export function LadderSwitch({
-  ladder,
-  onChange,
-}: {
-  ladder: RankedLadderId;
-  onChange: (ladder: RankedLadderId) => void;
-}) {
-  return (
-    <SlidingTabs
-      className="inline-flex"
-      aria-label="Ladder"
-      options={OPTIONS}
-      value={ladder}
-      onChange={onChange}
-    />
-  );
 }

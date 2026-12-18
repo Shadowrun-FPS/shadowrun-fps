@@ -6,11 +6,12 @@ import { getLeaderboard } from "@/lib/leaderboard";
 import { payloadForPlayer } from "@/lib/leaderboard-slices";
 import { ogImages } from "@/lib/og-images";
 import { findLadderProfile } from "@/lib/player-sheet";
-import { lookupPlayer } from "@/lib/player-slug";
+import { lookupPlayer, playerDirectory, playerStatsPath } from "@/lib/player-slug";
 import { safeLog } from "@/lib/security";
 import { formatElo } from "@/lib/leaderboard-stats";
 import type { LeaderboardPayload, LeaderboardPlayer, RankedLadderId } from "@/types";
 import { jsonLd } from "@/lib/json-ld";
+import { ladderLabel } from "@/lib/ranked-ladder";
 
 export const revalidate = 60;
 
@@ -42,8 +43,7 @@ function namedPlayer(data: LeaderboardPayload, playerId: string) {
 }
 
 function playerDescription(player: LeaderboardPlayer, ladder: RankedLadderId): string {
-  const ladderLabel = ladder === "2v2" ? "2v2" : "Team";
-  return `${player.name}, ${ladderLabel} rank ${player.rank}, Elo ${formatElo(player.elo)}, record ${player.wins}–${player.losses}. Ranked career and race stats.`;
+  return `${player.name}, ${ladderLabel(ladder)} rank ${player.rank}, Elo ${formatElo(player.elo)}, record ${player.wins}–${player.losses}. Ranked career and race stats.`;
 }
 
 export async function generateMetadata({
@@ -151,6 +151,16 @@ export default async function PlayerPage({
       ]
     : [];
 
+  const slice = payloadForPlayer(data, found.playerId);
+  const { byId } = playerDirectory(data);
+  const playerPaths: Record<string, string> = {};
+  for (const board of [slice.ladders.team, slice.ladders["2v2"]]) {
+    for (const entry of [...board.players, ...board.unlistedPlayers]) {
+      const slug = byId.get(entry.id.toLowerCase());
+      if (slug) playerPaths[entry.id] = playerStatsPath(slug);
+    }
+  }
+
   return (
     <div className="mx-auto w-full min-w-0 max-w-5xl px-3 pb-10 pt-4 sm:px-6 sm:pt-8 lg:px-8">
       {structuredData.map((schema) => (
@@ -160,7 +170,15 @@ export default async function PlayerPage({
           dangerouslySetInnerHTML={{ __html: jsonLd(schema) }}
         />
       ))}
-      <PlayerStats data={payloadForPlayer(data, found.playerId)} playerId={found.playerId} />
+      <PlayerStats
+        data={slice}
+        playerId={found.playerId}
+        ladderSizes={{
+          team: data.ladders.team.players.length,
+          "2v2": data.ladders["2v2"].players.length,
+        }}
+        playerPaths={playerPaths}
+      />
     </div>
   );
 }

@@ -41,26 +41,36 @@ export function SortableColumnHeader({
         type="button"
         onClick={onSort}
         className={cn(
-          "flex min-h-[3.5rem] w-full py-3 items-center gap-0.5 px-1 uppercase tracking-wider transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-1 sm:px-4",
+          "flex min-h-[3.5rem] w-full py-3 items-center px-1 uppercase tracking-wider transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4",
           align === "right"
             ? "justify-end text-right"
             : "justify-start text-left",
           direction && "text-foreground",
         )}
       >
-        {shortLabel ? (
-          <>
-            <span className="sm:hidden" aria-hidden="true">
-              {shortLabel}
-            </span>
-            <span className="sr-only sm:not-sr-only">{label}</span>
-          </>
-        ) : (
-          label
-        )}
-        {direction ? (
-          <SortIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
-        ) : null}
+        {/* The arrow hangs in the cell's padding, so choosing a column to sort
+            by never moves or rewraps any label. */}
+        <span className="relative">
+          {shortLabel ? (
+            <>
+              <span className="sm:hidden" aria-hidden="true">
+                {shortLabel}
+              </span>
+              <span className="sr-only sm:not-sr-only">{label}</span>
+            </>
+          ) : (
+            label
+          )}
+          {direction ? (
+            <SortIcon
+              className={cn(
+                "absolute top-1/2 h-3 w-3 -translate-y-1/2",
+                align === "right" ? "right-full mr-0.5" : "left-full ml-0.5",
+              )}
+              aria-hidden="true"
+            />
+          ) : null}
+        </span>
       </button>
     </th>
   );

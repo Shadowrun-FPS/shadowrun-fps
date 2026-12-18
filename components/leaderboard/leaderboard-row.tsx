@@ -3,7 +3,8 @@
 import { memo } from "react";
 
 import { RacePortrait } from "@/components/leaderboard/race-portrait";
-import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
+import { PlayerAvatar } from "@/components/leaderboard/player-avatar";
+import { PlayerIdentity, RankTierMark } from "@/components/leaderboard/rank-tier-mark";
 import { formatElo, formatKd, formatPercent } from "@/lib/leaderboard-stats";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { cn } from "@/lib/utils";
@@ -12,7 +13,11 @@ import type { LeaderboardPlayer, RaceLeaderboardRow, RankedRace } from "@/types"
 
 interface LeaderboardRowProps {
   player: LeaderboardPlayer;
+  /** Number shown beside the player. Follows the current sort. */
+  place: number;
   isHighlighted: boolean;
+  /** Adds the match count, for when the list is sorted by it. */
+  showMatches?: boolean;
   onSelect: (playerId: string) => void;
   raceRow?: RaceLeaderboardRow;
   race?: RankedRace;
@@ -22,7 +27,9 @@ interface LeaderboardRowProps {
 
 export const LeaderboardRow = memo(function LeaderboardRow({
   player,
+  place,
   isHighlighted,
+  showMatches = false,
   onSelect,
   raceRow,
   race,
@@ -40,15 +47,20 @@ export const LeaderboardRow = memo(function LeaderboardRow({
         isHighlighted && "border-primary/40 bg-primary/10",
       )}
     >
-      <span className="w-8 shrink-0 text-center text-sm font-semibold tabular-nums text-muted-foreground">
-        {raceRow ? raceRow.rank : player.rank}
+      <span className="w-6 shrink-0 text-center text-sm font-semibold tabular-nums text-muted-foreground">
+        {place}
       </span>
+      {/* An avatar, once the export has them, spans both lines. */}
+      {!raceRow && player.avatarUrl !== undefined ? (
+        <PlayerAvatar name={player.name} src={player.avatarUrl} size={36} />
+      ) : null}
       <span className="min-w-0 flex-1">
+        {/* The race view has no Elo to sit beside, so the emblem stays here. */}
         <PlayerIdentity
           name={player.name}
-          tier={player.tier}
+          tier={raceRow ? player.tier : undefined}
           nameClassName="font-medium"
-          avatarUrl={player.avatarUrl}
+          avatarUrl={raceRow ? player.avatarUrl : undefined}
         />
         <span className="mt-0.5 flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
           {shownRace ? (
@@ -60,7 +72,7 @@ export const LeaderboardRow = memo(function LeaderboardRow({
               <span>{raceRow.wins}–{raceRow.losses} W/L</span>
             </span>
           ) : (
-            `${player.wins}–${player.losses} W/L`
+            `${showMatches ? `${player.matches} ${player.matches === 1 ? "match" : "matches"} · ` : ""}${player.wins}–${player.losses} W/L`
           )}
         </span>
       </span>
@@ -76,8 +88,11 @@ export const LeaderboardRow = memo(function LeaderboardRow({
           </>
         ) : (
           <>
-            <span className="block text-sm font-semibold tabular-nums">
-              <AnimatedNumber value={formatElo(player.elo)} initial="none" /> Elo
+            <span className="flex items-center justify-end gap-1.5 text-sm font-semibold tabular-nums">
+              <RankTierMark tier={player.tier} size={20} />
+              <span>
+                <AnimatedNumber value={formatElo(player.elo)} initial="none" /> Elo
+              </span>
             </span>
             <span className="flex justify-end gap-3 text-xs tabular-nums text-muted-foreground">
               <span>{formatPercent(player.winRate)} WR</span>
