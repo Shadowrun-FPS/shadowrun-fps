@@ -98,7 +98,7 @@ const options = {
   rateLimiter: "admin" as const,
   requireAuth: true,
   authorize: canManageContentLive,
-  revalidatePaths: ["/", "/events"],
+  revalidatePaths: ["/", "/events", "/events/[id]"],
 };
 
 export const DELETE = withApiSecurity(deletePostHandler, options);

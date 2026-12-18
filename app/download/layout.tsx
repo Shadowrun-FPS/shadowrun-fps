@@ -13,20 +13,22 @@ export const metadata: Metadata = {
     canonical: "/download",
   },
   description:
-    "Download the free PC launcher for Shadowrun FPS, the 2007 FASA Studios shooter. Sign in with Discord to play.",
+    "Download Shadowrun 1.5, the free community release of the 2007 FASA Studio shooter for PC. Sign in with Discord to play.",
   openGraph: {
     title: "Download Shadowrun FPS for PC (2007)",
     description:
-      "Download the free PC launcher for Shadowrun FPS, the 2007 FASA Studios shooter. Sign in with Discord to play.",
+      "Download Shadowrun 1.5, the free community release of the 2007 FASA Studio shooter for PC. Sign in with Discord to play.",
     images: ogImages("download"),
     url: "https://www.shadowrunfps.com/download",
+    siteName: "Shadowrun FPS",
+    locale: "en_US",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
     title: "Download Shadowrun FPS for PC (2007)",
     description:
-      "Download the free PC launcher for Shadowrun FPS, the 2007 FASA Studios shooter. Sign in with Discord to play.",
+      "Download Shadowrun 1.5, the free community release of the 2007 FASA Studio shooter for PC. Sign in with Discord to play.",
     images: ogImages("download"),
   },
 };
@@ -47,6 +49,7 @@ export default function DownloadLayout({
             "@context": "https://schema.org",
             "@type": "SoftwareApplication",
             name: "Shadowrun FPS Launcher",
+            alternateName: "Shadowrun 1.5",
             applicationCategory: "GameApplication",
             operatingSystem: "Windows",
             offers: {

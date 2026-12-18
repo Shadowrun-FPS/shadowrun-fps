@@ -25,21 +25,22 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   description:
-    "Download the free PC launcher for Shadowrun FPS, the 2007 FASA Studios multiplayer shooter for Xbox 360 and Windows.",
+    "Shadowrun 1.5 is a free community release of the 2007 FASA Studio shooter for PC, without Games for Windows Live. Download the launcher and play.",
   openGraph: {
     title: "Shadowrun FPS (2007) — Download and Play on PC",
     description:
-      "Free PC launcher for Shadowrun FPS (2007). Download and play.",
+      "Shadowrun 1.5, free on PC: the 2007 shooter without Games for Windows Live.",
     images: ogImages("home"),
     url: "https://www.shadowrunfps.com",
     siteName: "Shadowrun FPS",
+    locale: "en_US",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
     title: "Shadowrun FPS (2007) — Download and Play on PC",
     description:
-      "Free PC launcher for Shadowrun FPS (2007). Download and play.",
+      "Shadowrun 1.5, free on PC: the 2007 shooter without Games for Windows Live.",
     images: ogImages("home"),
   },
 };
@@ -52,12 +53,18 @@ const schemaData = {
   genre: ["First-person shooter", "Multiplayer"],
   datePublished: "2007-05-29",
   gamePlatform: ["Xbox 360", "PC"],
+  creator: {
+    "@type": "Organization",
+    name: "FASA Studio",
+  },
   publisher: {
     "@type": "Organization",
-    name: "FASA Studios",
+    name: "Microsoft Game Studios",
   },
+  // Says which "Shadowrun" this is, among the games that share the name.
+  sameAs: "https://en.wikipedia.org/wiki/Shadowrun_(2007_video_game)",
   description:
-    "Shadowrun FPS is the 2007 multiplayer shooter by FASA Studios for Xbox 360 and Windows. It is not Shadowrun Returns, Dragonfall, or Hong Kong. The fan community keeps it playable on PC with a free launcher.",
+    "Shadowrun FPS is the 2007 multiplayer shooter by FASA Studio for Xbox 360 and Windows. It is not Shadowrun Returns, Dragonfall, or Hong Kong. The fan community releases it on PC as Shadowrun 1.5, with a free launcher.",
   url: "https://www.shadowrunfps.com",
   image: "https://www.shadowrunfps.com/og/home.jpg",
 };

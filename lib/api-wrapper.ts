@@ -117,7 +117,8 @@ export function withApiSecurity(
       if (options.revalidatePaths && ["POST", "PUT", "DELETE", "PATCH"].includes(req.method)) {
         options.revalidatePaths.forEach((path) => {
           try {
-            revalidatePath(path);
+            // A route pattern such as /events/[id] needs to be named as a page.
+            revalidatePath(path, path.includes("[") ? "page" : undefined);
           } catch (error) {
             safeLog.error(`Failed to revalidate path ${path}:`, error);
           }

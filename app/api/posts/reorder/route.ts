@@ -67,5 +67,5 @@ export const POST = withApiSecurity(reorderPostsHandler, {
   rateLimiter: "admin",
   requireAuth: true,
   authorize: canManageContentLive,
-  revalidatePaths: ["/", "/events"],
+  revalidatePaths: ["/", "/events", "/events/[id]"],
 });

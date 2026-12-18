@@ -169,7 +169,7 @@ export const POST = withApiSecurity(postPostsHandler, {
   rateLimiter: "admin",
   requireAuth: true,
   authorize: canManageContentLive,
-  revalidatePaths: ["/", "/events"],
+  revalidatePaths: ["/", "/events", "/events/[id]"],
 });
 
 // PUT update post
@@ -281,5 +281,5 @@ export const PUT = withApiSecurity(putPostsHandler, {
   rateLimiter: "admin",
   requireAuth: true,
   authorize: canManageContentLive,
-  revalidatePaths: ["/", "/events"],
+  revalidatePaths: ["/", "/events", "/events/[id]"],
 });

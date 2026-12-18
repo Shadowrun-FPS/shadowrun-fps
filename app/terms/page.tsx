@@ -21,6 +21,8 @@ export const metadata: Metadata = {
     title: "Terms of Use | Shadowrun FPS",
     description: DESCRIPTION,
     url: "https://www.shadowrunfps.com/terms",
+    siteName: "Shadowrun FPS",
+    locale: "en_US",
     type: "website",
     images: ogImages("terms"),
   },
@@ -46,7 +48,7 @@ export default function TermsOfUse() {
       <LegalSection title="2. About This Project">
         <p>
           Shadowrun FPS is a community-run fan project. It is not affiliated
-          with, endorsed by, or sponsored by FASA Studios, Microsoft, or the
+          with, endorsed by, or sponsored by FASA Studio, Microsoft, or the
           owners of the Shadowrun trademarks. Shadowrun and related names and
           marks belong to their respective owners.
         </p>

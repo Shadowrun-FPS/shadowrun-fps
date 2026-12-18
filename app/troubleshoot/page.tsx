@@ -13,7 +13,7 @@ import { jsonLd } from "@/lib/json-ld";
 
 const PAGE_TITLE = "Troubleshooting";
 const PAGE_DESCRIPTION =
-  "Fixes for common errors, controllers, and networking. Start with Common errors if you have a specific message or code.";
+  "Shadowrun FPS fixes for common errors, controllers, and networking. Start with Common errors if you have a specific message or code.";
 
 export const metadata: Metadata = {
   title: PAGE_TITLE,

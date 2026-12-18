@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     template: "%s | Shadowrun FPS",
   },
   description:
-    "Download the free PC launcher for Shadowrun FPS, the 2007 FASA Studios multiplayer shooter for Xbox 360 and Windows.",
+    "Shadowrun 1.5 is a free community release of the 2007 FASA Studio shooter for PC, without Games for Windows Live. Download the launcher and play.",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -48,18 +48,18 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Shadowrun FPS (2007) — Download and Play on PC",
     description:
-      "Free PC launcher for Shadowrun FPS (2007). Download and play.",
+      "Shadowrun 1.5, free on PC: the 2007 shooter without Games for Windows Live.",
     url: "https://www.shadowrunfps.com",
     siteName: "Shadowrun FPS",
     images: ogImages("home"),
-    locale: "en-US",
+    locale: "en_US",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
     title: "Shadowrun FPS (2007) — Download and Play on PC",
     description:
-      "Download the free PC launcher for Shadowrun FPS (2007). Download and play.",
+      "Shadowrun 1.5, free on PC: the 2007 shooter without Games for Windows Live.",
     images: ogImages("home"),
     creator: "@ShadowrunFPS",
   },
@@ -158,7 +158,7 @@ export default function RootLayout({
                   url: "https://www.shadowrunfps.com",
                   image: ogImages("home")[0].url,
                   description:
-                    "Download the free PC launcher for Shadowrun FPS, the 2007 FASA Studios multiplayer shooter for Xbox 360 and Windows.",
+                    "Shadowrun 1.5 is a free community release of the 2007 FASA Studio shooter for PC, without Games for Windows Live. Download the launcher and play.",
                 },
                 {
                   "@type": "Organization",

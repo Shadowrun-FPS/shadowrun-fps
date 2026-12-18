@@ -2,12 +2,14 @@ import { MetadataRoute } from "next";
 
 import { getLeaderboard } from "@/lib/leaderboard";
 import { playerDirectory } from "@/lib/player-slug";
+import { getPosts } from "@/lib/posts";
+import { getRankedMatches } from "@/lib/ranked-matches";
 import { safeLog } from "@/lib/security";
 
 const BASE_URL = "https://www.shadowrunfps.com";
 
 /** Last content revision. A fresh `new Date()` would mark every URL as changed on each request. */
-const LAST_UPDATED = new Date("2026-11-25");
+const LAST_UPDATED = new Date("2026-12-18");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages: MetadataRoute.Sitemap = [
@@ -72,6 +74,32 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.5,
     },
   ];
+
+  try {
+    for (const post of await getPosts()) {
+      if (post.published === false) continue;
+      pages.push({
+        url: `${BASE_URL}/events/${post._id}`,
+        lastModified: new Date(post.updatedAt || post.datePublished || LAST_UPDATED),
+        changeFrequency: "monthly",
+        priority: 0.5,
+      });
+    }
+    // Newest matches only, so the list does not grow without end.
+    const matches = (await getRankedMatches())?.series ?? [];
+    for (const series of [...matches]
+      .sort((left, right) => right.playedAt.localeCompare(left.playedAt))
+      .slice(0, 200)) {
+      pages.push({
+        url: `${BASE_URL}/matches/${series.id}`,
+        lastModified: new Date(series.playedAt),
+        changeFrequency: "yearly",
+        priority: 0.4,
+      });
+    }
+  } catch (error) {
+    safeLog.error("Sitemap could not list posts or matches:", error);
+  }
 
   const data = await getLeaderboard();
   if (!data) return pages;

@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Shadowrun FPS Match History",
     description:
-      "Ranked match scoreboards for Shadowrun FPS, the 2007 FASA Studios multiplayer shooter.",
+      "Ranked match scoreboards for Shadowrun FPS, the 2007 FASA Studio multiplayer shooter.",
     url: "https://www.shadowrunfps.com/matches",
     siteName: "Shadowrun FPS",
     locale: "en_US",
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Shadowrun FPS Match History",
     description:
-      "Ranked match scoreboards for Shadowrun FPS, the 2007 FASA Studios multiplayer shooter.",
+      "Ranked match scoreboards for Shadowrun FPS, the 2007 FASA Studio multiplayer shooter.",
     images: ogImages("matches"),
   },
 };

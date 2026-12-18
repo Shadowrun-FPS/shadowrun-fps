@@ -1,17 +1,29 @@
 # Shadowrun FPS
 
-> Community hub for Shadowrun FPS — the 2007 multiplayer first-person shooter developed by FASA Studios for Xbox 360 and PC. This site provides a free PC launcher, installation guides, troubleshooting documentation, and community events.
+> Community hub for Shadowrun FPS — the 2007 multiplayer first-person shooter developed by FASA Studio for Xbox 360 and PC. This site provides a free PC launcher, installation guides, troubleshooting documentation, and community events.
 
 ## Key pages
 
-- [Home](https://www.shadowrunfps.com/): Community hub for the 2007 FASA Studios multiplayer shooter. Not Shadowrun Returns, Dragonfall, or Hong Kong.
+- [Home](https://www.shadowrunfps.com/): Community hub for the 2007 FASA Studio multiplayer shooter. Not Shadowrun Returns, Dragonfall, or Hong Kong.
 - [Download](https://www.shadowrunfps.com/download): Free PC launcher, with install steps
 - [Troubleshooting](https://www.shadowrunfps.com/troubleshoot): Common error fixes, controllers, networking, and install help for Shadowrun FPS on PC
 - [Events](https://www.shadowrunfps.com/events): Community events and announcements
+- [Leaderboard](https://www.shadowrunfps.com/leaderboard): Ranked standings, Elo, win rate, and K/D
+- [Matches](https://www.shadowrunfps.com/matches): Ranked match scoreboards
+- [Rivals](https://www.shadowrunfps.com/leaderboard/rivals): Players who often face each other in ranked matches
+- [Compare](https://www.shadowrunfps.com/leaderboard/compare): Two to four ranked players side by side
+
+Each ranked player also has a stats page at https://www.shadowrunfps.com/players/{name}.
+
+## Shadowrun 1.5
+
+Shadowrun 1.5 is the community release of the 2007 game for PC. It removes Games for Windows Live and comes with a new launcher, restored online multiplayer, dedicated servers, gameplay improvements, and ranked matches. It is free. Players sign in with Discord and need to be a member of the community's Discord server.
+
+The older community launcher, which still uses Games for Windows Live, remains available on the download page.
 
 ## About the game
 
-Shadowrun FPS (2007) is a cross-platform multiplayer shooter by FASA Studios for Xbox 360 and Windows. Players choose between humans and magic-using shadowrunners. It is a different game from the tabletop role-playing game and from Shadowrun Returns, Dragonfall, and Hong Kong. The official servers are gone; this community keeps the PC version playable with a free launcher.
+Shadowrun FPS (2007) is a cross-platform multiplayer shooter by FASA Studio for Xbox 360 and Windows. Players choose between humans and magic-using shadowrunners. It is a different game from the tabletop role-playing game and from Shadowrun Returns, Dragonfall, and Hong Kong. The official servers are gone; this community keeps the PC version playable with a free launcher.
 
 ## About this site
 
