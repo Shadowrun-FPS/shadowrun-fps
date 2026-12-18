@@ -1,6 +1,7 @@
 "use client";
 
 import { memo } from "react";
+import Link from "next/link";
 
 import { EloChange } from "@/components/leaderboard/elo-change";
 import { RaceHeadshot, RaceName } from "@/components/leaderboard/race-mark";
@@ -36,6 +37,10 @@ interface MatchResultsProps {
   match: LeaderboardMatch;
   focusedPlayerId?: string;
   playerById: Map<string, LeaderboardPlayer>;
+  /** Makes each known player's row a button, for views that can swap players in place. */
+  onSelectPlayer?: (playerId: string) => void;
+  /** Makes rows links instead, keyed by player id. */
+  playerPaths?: Readonly<Record<string, string>>;
 }
 
 interface MatchTeamPanelProps {
@@ -48,27 +53,31 @@ interface MatchTeamPanelProps {
   players: LeaderboardMatchPlayer[];
   focusedPlayerId?: string;
   playerById: Map<string, LeaderboardPlayer>;
+  onSelectPlayer?: (playerId: string) => void;
+  playerPaths?: Readonly<Record<string, string>>;
 }
+
+const ROW_CLASS = "block w-full rounded-md px-2.5 py-2 text-left";
+const ROW_ACTION_CLASS =
+  "transition-colors hover:bg-foreground/5 active:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const MatchPlayerRow = memo(function MatchPlayerRow({
   player,
   focused,
   standing,
+  onSelect,
+  href,
 }: {
   player: LeaderboardMatchPlayer;
   focused: boolean;
   standing: LeaderboardPlayer | undefined;
+  onSelect?: (playerId: string) => void;
+  href?: string;
 }) {
   const stats = player.stats;
-
-  return (
-    <li
-      className={cn(
-        "rounded-md px-2.5 py-2",
-        focused && "ring-1 ring-primary/70 bg-primary/10",
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
+  const content = (
+    <>
+      <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
           <PlayerIdentity
             name={player.name}
@@ -82,15 +91,36 @@ const MatchPlayerRow = memo(function MatchPlayerRow({
           {player.race ? <RaceName race={player.race} /> : null}
         </span>
         <EloChange change={player.eloChange} className="text-sm" />
-      </div>
+      </span>
       {stats ? (
-        <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+        <span className="mt-1 block text-xs tabular-nums text-muted-foreground">
           {stats.kills} K · {stats.deaths} D · {stats.resurrects} res ·{" "}
           {formatPercent(matchPlayerAccuracy(player))} acc ·{" "}
           {formatBonus(stats.scoreboardBonus)}
-        </p>
+        </span>
       ) : (
-        <p className="mt-1 text-xs text-muted-foreground">No end-game stats</p>
+        <span className="mt-1 block text-xs text-muted-foreground">No end-game stats</span>
+      )}
+    </>
+  );
+
+  return (
+    <li className={cn("rounded-md", focused && "ring-1 ring-primary/70 bg-primary/10")}>
+      {onSelect ? (
+        <button
+          type="button"
+          onClick={() => onSelect(player.id)}
+          className={cn(ROW_CLASS, ROW_ACTION_CLASS)}
+        >
+          {content}
+        </button>
+      ) : href ? (
+        // Player pages are rendered per request, so none are fetched ahead.
+        <Link href={href} prefetch={false} className={cn(ROW_CLASS, ROW_ACTION_CLASS)}>
+          {content}
+        </Link>
+      ) : (
+        <div className={ROW_CLASS}>{content}</div>
       )}
     </li>
   );
@@ -106,6 +136,8 @@ const MatchTeamPanel = memo(function MatchTeamPanel({
   players,
   focusedPlayerId,
   playerById,
+  onSelectPlayer,
+  playerPaths,
 }: MatchTeamPanelProps) {
   const roster = sortMatchRoster(players, focusedPlayerId);
 
@@ -150,6 +182,8 @@ const MatchTeamPanel = memo(function MatchTeamPanel({
               player={player}
               focused={player.id === focusedPlayerId}
               standing={playerById.get(player.id)}
+              onSelect={playerById.has(player.id) ? onSelectPlayer : undefined}
+              href={player.id === focusedPlayerId ? undefined : playerPaths?.[player.id]}
             />
           ))}
         </ul>
@@ -162,6 +196,8 @@ export const MatchResults = memo(function MatchResults({
   match,
   focusedPlayerId,
   playerById,
+  onSelectPlayer,
+  playerPaths,
 }: MatchResultsProps) {
   const winner = match.winningTeam;
   const focusedTeam = focusedPlayerId
@@ -211,6 +247,8 @@ export const MatchResults = memo(function MatchResults({
           players={match.players.filter((player) => player.team === leftTeam)}
           focusedPlayerId={focusedPlayerId}
           playerById={playerById}
+          onSelectPlayer={onSelectPlayer}
+          playerPaths={playerPaths}
         />
         <MatchTeamPanel
           team={rightTeam}
@@ -222,6 +260,8 @@ export const MatchResults = memo(function MatchResults({
           players={match.players.filter((player) => player.team === rightTeam)}
           focusedPlayerId={focusedPlayerId}
           playerById={playerById}
+          onSelectPlayer={onSelectPlayer}
+          playerPaths={playerPaths}
         />
       </div>
     </div>

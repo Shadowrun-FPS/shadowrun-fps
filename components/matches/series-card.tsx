@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { RANKED_TEAM_LABELS } from "@/lib/leaderboard-stats";
-import { ladderLabel } from "@/lib/ranked-ladder";
 import { formatMatchDateTime } from "@/lib/match-date";
 import { loadSeriesDetail } from "@/lib/series-detail";
 import { cn } from "@/lib/utils";
@@ -113,11 +112,8 @@ export const SeriesCard = memo(function SeriesCard({
   const detailsId = `series-details-${series.id}`;
   const isSeries = series.format === "bo3";
   const leadGame = series.games[0];
-  const ladderName = ladderLabel(series.ladder);
-  const sizeLabel =
-    ladderName.toLowerCase() === series.rosterLabel.toLowerCase()
-      ? series.rosterLabel
-      : `${ladderName} · ${series.rosterLabel}`;
+  // The size says which ladder rates it, so the chip needs nothing more.
+  const sizeLabel = series.rosterLabel;
   const lineageScore = isSeries
     ? series.seriesScore[1]
     : (leadGame?.score[1] ?? 0);

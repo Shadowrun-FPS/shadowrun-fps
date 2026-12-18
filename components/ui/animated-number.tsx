@@ -110,11 +110,13 @@ export function AnimatedNumber({
   }, [value, initial, duration]);
 
   return (
-    <>
+    // The hidden copy is absolutely positioned. Without a positioned parent it
+    // escapes scrolling rows such as the highlight cards and widens the page.
+    <span className="relative">
       <span className={className} aria-hidden="true">
         {display}
       </span>
       <span className="sr-only">{value}</span>
-    </>
+    </span>
   );
 }

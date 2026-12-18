@@ -9,9 +9,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
 import { LogOut, Swords, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +22,8 @@ import { rivalsOverviewHref } from "@/lib/rivals/links";
 import type { RankedLadderId } from "@/types";
 import { deduplicatedFetch } from "@/lib/request-deduplication";
 import { safeLog } from "@/lib/security";
+
+const MENU_ITEM = "min-h-[2.75rem] cursor-pointer gap-3 rounded-xl py-2.5 max-md:text-base";
 
 interface UserData {
   permissions: UserPermissions;
@@ -113,9 +117,20 @@ export default function AccountDropdown() {
     fetchUserData();
   }, [session?.user?.id, session?.user]); // Only refetch when user ID changes
 
-  // Handle sign out
+  // A second tap would start a second page load and cut the first one off.
+  const signingOut = useRef(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const handleSignOut = async () => {
-    await signOut({ callbackUrl: "/" });
+    if (signingOut.current) return;
+    signingOut.current = true;
+    setIsSigningOut(true);
+    try {
+      await signOut({ callbackUrl: "/" });
+    } catch (error) {
+      safeLog.error("Sign out failed:", error);
+      signingOut.current = false;
+      setIsSigningOut(false);
+    }
   };
 
 
@@ -155,33 +170,43 @@ export default function AccountDropdown() {
           className="w-[min(17rem,calc(100vw-1.5rem))] p-1.5"
           sideOffset={8}
         >
-          {userRoleDisplay.length > 0 && (
-            <>
-              <div className="mb-1 rounded-xl border border-border/40 bg-muted/25 px-3 py-2.5">
-                <div className="flex flex-wrap gap-1.5">
-                  {userRoleDisplay.map((role) => (
-                    <Badge
-                      key={role.id}
-                      className={`text-white ${role.color} px-2 py-0.5 text-xs font-semibold`}
-                    >
-                      {role.name}
-                    </Badge>
-                  ))}
-                </div>
+          {/* The header button shows no name on narrower screens, so the menu does. */}
+          <DropdownMenuLabel className="mb-1 rounded-xl border border-border/40 bg-muted/25 px-3 py-2.5 font-normal">
+            <div className="flex items-center gap-3">
+              <Avatar className="h-9 w-9">
+                <AvatarImage src={session?.user?.image || ""} alt="" />
+                <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+                  {session?.user?.name?.charAt(0) || "U"}
+                </AvatarFallback>
+              </Avatar>
+              <p className="min-w-0 truncate text-sm font-semibold">
+                {guildNickname || session?.user?.nickname || session?.user?.name}
+              </p>
+            </div>
+            {userRoleDisplay.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {userRoleDisplay.map((role) => (
+                  <Badge
+                    key={role.id}
+                    className={`text-white ${role.color} px-2 py-0.5 text-xs font-semibold`}
+                  >
+                    {role.name}
+                  </Badge>
+                ))}
               </div>
-              <DropdownMenuSeparator className="my-1 bg-border/60" />
-            </>
-          )}
+            ) : null}
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator className="my-1 bg-border/60" />
 
           {playerHref ? (
-            <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-xl py-2.5">
+            <DropdownMenuItem asChild className={MENU_ITEM}>
               <Link href={playerHref}>
                 <UserRound className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
                 My Profile
               </Link>
             </DropdownMenuItem>
           ) : null}
-          <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-xl py-2.5">
+          <DropdownMenuItem asChild className={MENU_ITEM}>
             <Link href={rivalsOverviewHref(rankedPlayer?.id, rankedPlayer?.ladder)}>
               <Swords className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
               My Rivals
@@ -189,14 +214,20 @@ export default function AccountDropdown() {
           </DropdownMenuItem>
           <DropdownMenuSeparator className="my-1 bg-border/60" />
           <DropdownMenuItem
-            className="cursor-pointer gap-3 rounded-xl py-2.5 text-destructive focus:bg-destructive/10 focus:text-destructive"
+            className={cn(
+              MENU_ITEM,
+              // A solid fill, so it is unmistakable which row ends the session.
+              "text-red-400 focus:bg-red-600 focus:text-white",
+              "[&_svg]:transition-transform [&_svg]:duration-200 motion-safe:[&:focus_svg]:translate-x-0.5 motion-reduce:[&_svg]:transition-none",
+            )}
+            disabled={isSigningOut}
             onSelect={(event) => {
               event.preventDefault();
               handleSignOut();
             }}
           >
             <LogOut className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
-            Sign out
+            {isSigningOut ? "Signing out…" : "Sign out"}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

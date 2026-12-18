@@ -4,7 +4,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Flame, GitCompare } from "lucide-react";
 import Link from "next/link";
 
-import { LadderSwitch, useLadderId, useRosterLabel } from "@/components/leaderboard/ladder-switch";
+import { LadderCards } from "@/components/leaderboard/ladder-cards";
+import { useLadderId, useRosterLabel } from "@/components/leaderboard/ladder-switch";
 import { EloChange } from "@/components/leaderboard/elo-change";
 import { MatchResults } from "@/components/leaderboard/match-results";
 import { RaceMark } from "@/components/leaderboard/race-mark";
@@ -34,6 +35,8 @@ import {
   sheetHistoryMatches,
 } from "@/lib/player-sheet";
 import { ladderHoldingRoster } from "@/lib/roster-size";
+import { ladderLabel } from "@/lib/ranked-ladder";
+import { PlayerActionButtons } from "@/components/players/player-action-buttons";
 import { playerDirectory, playerStatsPath } from "@/lib/player-slug";
 import { rivalsOverviewHref } from "@/lib/rivals/links";
 import { cn } from "@/lib/utils";
@@ -65,6 +68,18 @@ interface PlayerSheetProps {
   showCompareLink?: boolean;
   /** Hide the Rivals shortcut when the sheet is already on a rivals page. */
   showRivalsLink?: boolean;
+  /**
+   * The list the sheet was opened from, when it ranks one team size only, so
+   * the sheet shows the same rank number as the list.
+   */
+  sizeStandings?: { label: string; ladder: RankedLadderId; players: LeaderboardPlayer[] };
+}
+
+/** A player reached from a match, and where Back should return to. */
+interface Visit {
+  playerId: string;
+  matchId: string;
+  ladder: RankedLadderId;
 }
 
 function RaceSkeletonCell({ race, team }: { race: RankedRace; team: RankedTeamId }) {
@@ -80,7 +95,7 @@ function RaceSkeletonCell({ race, team }: { race: RankedRace; team: RankedTeamId
 }
 
 export const PlayerSheet = memo(function PlayerSheet({
-  player,
+  player: openedPlayer,
   players,
   matches,
   history = null,
@@ -91,9 +106,30 @@ export const PlayerSheet = memo(function PlayerSheet({
   showRank = true,
   showCompareLink = true,
   showRivalsLink = true,
+  sizeStandings,
 }: PlayerSheetProps) {
   const ladder = useLadderId();
   const pageRoster = useRosterLabel();
+  const playerById = useMemo(() => {
+    const byId = new Map<string, LeaderboardPlayer>();
+    const boards = history
+      ? [history.ladders.team, history.ladders["2v2"]]
+      : [];
+    for (const board of boards) {
+      for (const entry of [...board.players, ...board.unlistedPlayers]) {
+        byId.set(entry.id, entry);
+      }
+    }
+    if (byId.size === 0) {
+      for (const entry of players) byId.set(entry.id, entry);
+    }
+    return byId;
+  }, [history, players]);
+  const [trail, setTrail] = useState<Visit[]>([]);
+  const visit = trail[trail.length - 1];
+  const player = openedPlayer
+    ? ((visit && playerById.get(visit.playerId)) ?? openedPlayer)
+    : null;
   const sourceMatches = useMemo(
     () => (history ? sheetHistoryMatches(history) : matches),
     [history, matches],
@@ -186,29 +222,18 @@ export const PlayerSheet = memo(function PlayerSheet({
       raceStandings(raceCounts, raceBreakdowns(playerMatches, player.id)),
     );
   }, [player, playerMatches, raceCounts]);
-  const playerById = useMemo(() => {
-    const byId = new Map<string, LeaderboardPlayer>();
-    const boards = history
-      ? [history.ladders.team, history.ladders["2v2"]]
-      : [];
-    for (const board of boards) {
-      for (const entry of [...board.players, ...board.unlistedPlayers]) {
-        byId.set(entry.id, entry);
-      }
-    }
-    if (byId.size === 0) {
-      for (const entry of players) byId.set(entry.id, entry);
-    }
-    return byId;
-  }, [history, players]);
 
   useEffect(() => {
-    setVisibleCount(GAMES_PAGE_SIZE);
+    setTrail([]);
     setSelectedMatchId(null);
-  }, [player?.id, careerLadder]);
+    setVisibleCount(GAMES_PAGE_SIZE);
+  }, [openedPlayer?.id]);
 
   useEffect(() => {
-    if (!open) setSelectedMatchId(null);
+    if (!open) {
+      setSelectedMatchId(null);
+      setTrail([]);
+    }
   }, [open]);
 
   useEffect(() => {
@@ -246,6 +271,44 @@ export const PlayerSheet = memo(function PlayerSheet({
     setSelectedMatchId(null);
   }, []);
 
+  const pickLadder = useCallback((next: RankedLadderId) => {
+    setPickedLadder(next);
+    setVisibleCount(GAMES_PAGE_SIZE);
+    setSelectedMatchId(null);
+  }, []);
+
+  /** A name in a match: show that player here, keeping the way back. */
+  const visitPlayer = (playerId: string) => {
+    if (!selectedMatchId || playerId === player?.id) {
+      closeMatch();
+      return;
+    }
+    setTrail((current) => [
+      ...current,
+      { playerId, matchId: selectedMatchId, ladder: careerLadder },
+    ]);
+    pickLadder(careerLadder);
+  };
+
+  const goBack = () => {
+    if (!visit) return;
+    setTrail((current) => current.slice(0, -1));
+    setPickedLadder(visit.ladder);
+    setSelectedMatchId(visit.matchId);
+  };
+
+  // The size list's own number when this is that list, else the whole ladder's.
+  const sizeEntry =
+    sizeStandings && sizeStandings.ladder === careerLadder
+      ? sizeStandings.players.find((entry) => entry.id === player?.id)
+      : undefined;
+  const rankLine =
+    sizeStandings && sizeEntry
+      ? `Rank ${sizeEntry.rank} of ${sizeStandings.players.length} in ${sizeStandings.label}`
+      : career
+        ? `Rank ${career.rank}${careerBoard ? ` of ${careerBoard.players.length}` : ""} in ${ladderLabel(careerLadder)}`
+        : null;
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -280,10 +343,22 @@ export const PlayerSheet = memo(function PlayerSheet({
                 </>
               ) : (
                 <>
+                  {visit ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={goBack}
+                      className="-ml-2 w-fit gap-1 px-2"
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                      Back to match
+                    </Button>
+                  ) : null}
                   <SheetTitle className="text-2xl tracking-tight">
                     <Link
                       href={playerStatsPath(statsSlug ?? player.id)}
-                      className="group rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="group relative block rounded-sm after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <PlayerIdentity
                         name={player.name}
@@ -294,40 +369,18 @@ export const PlayerSheet = memo(function PlayerSheet({
                     </Link>
                   </SheetTitle>
                   {career && careerIsPublic ? (
-                    <SheetDescription>Rank {career.rank}</SheetDescription>
+                    <SheetDescription>{rankLine}</SheetDescription>
                   ) : (
                     <SheetDescription className="sr-only">
                       Career stats for a player who is not on the public leaderboard.
                     </SheetDescription>
                   )}
-                  <nav
-                    aria-label="More about this player"
-                    className={cn(
-                      "grid gap-2",
-                      showRivalsLink && showCompareLink
-                        ? "grid-cols-2"
-                        : showRivalsLink || showCompareLink
-                          ? "grid-cols-1"
-                          : "hidden",
-                    )}
-                  >
-                    {showRivalsLink ? (
-                      <Button asChild variant="outline" size="sm" className="h-11 sm:h-9">
-                        <Link href={rivalsOverviewHref(player.id, careerLadder)}>
-                          <Flame size={16} aria-hidden="true" />
-                          Rivals
-                        </Link>
-                      </Button>
-                    ) : null}
-                    {showCompareLink ? (
-                      <Button asChild variant="outline" size="sm" className="h-11 sm:h-9">
-                        <Link href={compareHref({ ...emptyCompareQuery(), playerIds: [player.id] }, careerLadder)}>
-                          <GitCompare size={16} aria-hidden="true" />
-                          Compare
-                        </Link>
-                      </Button>
-                    ) : null}
-                  </nav>
+                  <PlayerActionButtons
+                    playerId={player.id}
+                    ladder={careerLadder}
+                    showRivals={showRivalsLink}
+                    showCompare={showCompareLink}
+                  />
                 </>
               )}
             </SheetHeader>
@@ -341,17 +394,23 @@ export const PlayerSheet = memo(function PlayerSheet({
                   match={selectedMatch}
                   focusedPlayerId={player.id}
                   playerById={selectedMatchStandings}
+                  onSelectPlayer={visitPlayer}
                 />
               ) : (
                 <>
-                  {ladderChoices.length > 1 ? (
-                    <LadderSwitch ladder={careerLadder} onChange={setPickedLadder} />
-                  ) : null}
+                  <LadderCards
+                    cards={ladderChoices.map((id) => ({
+                      ladder: id,
+                      profile: id === "2v2" ? duoProfile : teamProfile,
+                    }))}
+                    ladder={careerLadder}
+                    onChange={pickLadder}
+                  />
 
                   {career ? (
                     <section className="mt-5 space-y-2">
                       <h3 className="text-sm font-medium">
-                        {careerLadder === "2v2" ? "2v2 career" : "Team career"}
+                        {ladderLabel(careerLadder)} career
                       </h3>
                       <CareerStats career={career} />
                     </section>
@@ -365,7 +424,7 @@ export const PlayerSheet = memo(function PlayerSheet({
                       {statsSlug ? (
                         <Link
                           href={`${playerStatsPath(statsSlug)}#races`}
-                          className="rounded-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="relative rounded-sm underline-offset-2 after:absolute after:-inset-x-3 after:-inset-y-3.5 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           Races
                         </Link>
@@ -377,7 +436,7 @@ export const PlayerSheet = memo(function PlayerSheet({
                       {historyStatus === "loading"
                         ? "Loading match history…"
                         : raceCounts
-                          ? "Team and 2v2 counted together."
+                          ? "Both ladders counted together."
                           : "No race data for this player yet."}
                     </p>
                     <div className="grid grid-cols-2 gap-2">

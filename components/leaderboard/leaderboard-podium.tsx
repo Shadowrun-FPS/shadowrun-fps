@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useEffect, useRef, useState, type UIEvent } from "react";
 
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
 import { namesMatch } from "@/lib/leaderboard-stats";
@@ -10,18 +10,6 @@ import type {
   LeaderboardHighlight,
   LeaderboardHighlightScope,
 } from "@/types";
-
-const HIGHLIGHT_SURFACE: Record<LeaderboardHighlight["id"], string> = {
-  most_improved: "border-primary/50 bg-primary/10",
-  peak_elo: "border-primary/50 bg-primary/10",
-  most_games: "border-border bg-muted/40",
-  peak_kills: "border-border bg-tertiary/30",
-  peak_bonus: "border-border bg-tertiary/30",
-  avg_bonus: "border-border bg-tertiary/30",
-  highest_kd: "border-border bg-tertiary/30",
-  most_resurrects: "border-border bg-muted/40",
-  best_win_rate: "border-border bg-tertiary/30",
-};
 
 const SCOPE_OPTIONS: {
   id: LeaderboardHighlightScope;
@@ -47,6 +35,33 @@ export const LeaderboardPodium = memo(function LeaderboardPodium({
   onSelectPlayer,
   highlightedName,
 }: LeaderboardPodiumProps) {
+  // The card the phone carousel is resting on. Desktop shows all cards alike.
+  const [activeIndex, setActiveIndex] = useState(0);
+  const listRef = useRef<HTMLOListElement>(null);
+
+  useEffect(() => {
+    setActiveIndex(0);
+    listRef.current?.scrollTo({ left: 0, behavior: "instant" });
+  }, [scope]);
+
+  const handleScroll = (event: UIEvent<HTMLOListElement>) => {
+    const list = event.currentTarget;
+    const cards = Array.from(list.children) as HTMLElement[];
+    if (cards.length === 0) return;
+    // The last card can never reach the left edge, so the end of the row is its turn.
+    if (list.scrollLeft + list.clientWidth >= list.scrollWidth - 2) {
+      setActiveIndex(cards.length - 1);
+      return;
+    }
+    const distance = (card: HTMLElement) =>
+      Math.abs(card.offsetLeft - cards[0].offsetLeft - list.scrollLeft);
+    let nearest = 0;
+    cards.forEach((card, index) => {
+      if (distance(card) < distance(cards[nearest])) nearest = index;
+    });
+    setActiveIndex(nearest);
+  };
+
   return (
     <section className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -87,8 +102,11 @@ export const LeaderboardPodium = memo(function LeaderboardPodium({
             : "No career highlights yet."}
         </p>
       ) : (
-        <ol className="flex snap-x snap-mandatory items-stretch gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:grid md:grid-cols-3 md:overflow-visible md:pb-0 [&::-webkit-scrollbar]:hidden">
-          {highlights.map((highlight) => {
+        <ol
+          ref={listRef}
+          onScroll={handleScroll}
+          className="flex snap-x snap-mandatory items-stretch gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:grid md:grid-cols-3 md:overflow-visible md:pb-0 [&::-webkit-scrollbar]:hidden">
+          {highlights.map((highlight, index) => {
             const isHighlighted = namesMatch(
               highlight.player.name,
               highlightedName,
@@ -103,8 +121,10 @@ export const LeaderboardPodium = memo(function LeaderboardPodium({
                   type="button"
                   onClick={() => onSelectPlayer(highlight.player.id)}
                   className={cn(
-                    "flex h-full min-h-[5.75rem] w-full flex-col gap-1 rounded-xl border px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    HIGHLIGHT_SURFACE[highlight.id],
+                    "flex h-full min-h-[5.75rem] w-full flex-col gap-1 rounded-xl border border-border bg-muted/40 px-4 py-3 text-left transition-[transform,background-color,border-color] duration-200 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                    index === activeIndex
+                      ? "max-md:border-primary/50 max-md:bg-primary/10"
+                      : "max-md:scale-[0.96]",
                     isHighlighted && "ring-2 ring-primary/40",
                   )}
                 >
@@ -158,6 +178,19 @@ export const LeaderboardPodium = memo(function LeaderboardPodium({
           })}
         </ol>
       )}
+      {highlights.length > 1 ? (
+        <div aria-hidden="true" className="flex justify-center gap-1.5 md:hidden">
+          {highlights.map((highlight, index) => (
+            <span
+              key={highlight.id}
+              className={cn(
+                "h-1.5 rounded-full transition-all duration-200 motion-reduce:transition-none",
+                index === activeIndex ? "w-4 bg-primary" : "w-1.5 bg-muted-foreground/40",
+              )}
+            />
+          ))}
+        </div>
+      ) : null}
     </section>
   );
 });

@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { X } from "lucide-react";
+import { ArrowDownWideNarrow, X } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 
@@ -40,18 +40,20 @@ import {
   RANK_TIER_ORDER,
   filterLeaderboardPlayers,
   getLeaderboardHighlights,
+  leaderboardPlaces,
   namesMatch,
   sortLeaderboardPlayers,
 } from "@/lib/leaderboard-stats";
-import { ladderBoard } from "@/lib/ranked-ladder";
+import { ladderBoard, ladderLabel } from "@/lib/ranked-ladder";
 import {
   boardFromSummary,
   highlightsFromSummary,
   ladderFromSummary,
   type LeaderboardSummary,
 } from "@/lib/leaderboard-summary";
-import { rankPlayersByRace, sortRaceLeaderboard } from "@/lib/player-race";
+import { racePlaces, rankPlayersByRace, sortRaceLeaderboard } from "@/lib/player-race";
 import {
+  isAllRoster,
   ladderHoldingRoster,
   postedLeaderboardRosters,
   standingsForRoster,
@@ -71,6 +73,21 @@ import type {
 import { RANKED_RACES } from "@/types";
 
 const PLAYERS_PER_PAGE = 25;
+
+/** Phones have no column headers, so they sort from a menu. Best comes first. */
+const CAREER_SORTS: { key: LeaderboardSortKey; label: string }[] = [
+  { key: "elo", label: "Elo" },
+  { key: "wins", label: "Wins" },
+  { key: "winRate", label: "Win %" },
+  { key: "kd", label: "K/D" },
+  { key: "matches", label: "Matches" },
+];
+const RACE_SORTS: typeof CAREER_SORTS = [
+  { key: "maps", label: "Maps" },
+  { key: "wins", label: "Wins" },
+  { key: "winRate", label: "Win %" },
+  { key: "kd", label: "K/D" },
+];
 
 interface LeaderboardBrowserProps {
   data: LeaderboardPayload;
@@ -153,15 +170,32 @@ export function LeaderboardBrowser({
     () => filterLeaderboardPlayers(board.players, deferredFilters),
     [board.players, deferredFilters],
   );
+  const raceStanding = useMemo(
+    () =>
+      deferredFilters.race === "all"
+        ? null
+        : rankPlayersByRace(board.players, board.matches, deferredFilters.race),
+    [board.matches, board.players, deferredFilters.race],
+  );
   const raceRanked = useMemo(() => {
-    if (deferredFilters.race === "all") return null;
-    const ranked = rankPlayersByRace(board.players, board.matches, deferredFilters.race);
+    if (!raceStanding) return null;
     const allowed = new Set(filteredPlayers.map((player) => player.id));
     return sortRaceLeaderboard(
-      ranked.filter((row) => allowed.has(row.player.id)),
+      raceStanding.filter((row) => allowed.has(row.player.id)),
       sort,
     );
-  }, [board.matches, board.players, deferredFilters.race, filteredPlayers, sort]);
+  }, [filteredPlayers, raceStanding, sort]);
+  // Counted before search and tier filters, so those never renumber anyone.
+  const places = useMemo(
+    () =>
+      raceStanding
+        ? racePlaces(raceStanding, sort.key)
+        : leaderboardPlaces(
+            board.players.filter((player) => player.matches >= deferredFilters.minMatches),
+            sort.key,
+          ),
+    [board.players, deferredFilters.minMatches, raceStanding, sort.key],
+  );
   const orderedPlayers = useMemo(
     () => (raceRanked ? [] : sortLeaderboardPlayers(filteredPlayers, sort)),
     [filteredPlayers, raceRanked, sort],
@@ -233,11 +267,13 @@ export function LeaderboardBrowser({
           direction: current.direction === "asc" ? "desc" : "asc",
         };
       }
-      return {
-        key,
-        direction: key === "rank" ? "asc" : "desc",
-      };
+      return { key, direction: "desc" };
     });
+    setRequestedPage(1);
+  }, []);
+
+  const selectSort = useCallback((key: string) => {
+    setSort({ key: key as LeaderboardSortKey, direction: "desc" });
     setRequestedPage(1);
   }, []);
 
@@ -256,7 +292,12 @@ export function LeaderboardBrowser({
       ? "Match history unavailable"
       : "Loading match history…"
     : listedCount > 0
-      ? `Showing ${pageStart + 1}–${pageStart + visibleCount} of ${listedCount} players`
+      ? (
+          <>
+            <span className="max-md:sr-only">Showing </span>
+            {`${pageStart + 1}–${pageStart + visibleCount} of ${listedCount} players`}
+          </>
+        )
       : "0 players found";
 
   return (
@@ -293,7 +334,7 @@ export function LeaderboardBrowser({
           players={board.players}
           onSelectPlayer={selectPlayer}
           maxLength={32}
-          className="basis-full sm:basis-auto"
+          className="basis-full md:basis-auto"
         />
         <Select
           value={filters.tier}
@@ -304,7 +345,7 @@ export function LeaderboardBrowser({
           <SelectTrigger
             id="leaderboard-tier"
             aria-label="Rank tier"
-            className="h-10 min-h-10 w-[8.5rem] shrink-0 rounded-lg border-input/80 bg-background/80 px-3 text-base sm:w-[11.5rem] md:text-sm"
+            className="h-10 min-h-10 min-w-0 flex-1 rounded-lg border-input/80 bg-background/80 px-3 text-base md:w-[11.5rem] md:flex-none md:text-sm"
           >
             <SelectValue placeholder="All tiers" />
           </SelectTrigger>
@@ -331,7 +372,7 @@ export function LeaderboardBrowser({
           <SelectTrigger
             id="leaderboard-race"
             aria-label="Race"
-            className="h-10 min-h-10 w-[8.5rem] shrink-0 rounded-lg border-input/80 bg-background/80 px-3 text-base sm:w-[11.5rem] md:text-sm"
+            className="h-10 min-h-10 min-w-0 flex-1 rounded-lg border-input/80 bg-background/80 px-3 text-base md:w-[11.5rem] md:flex-none md:text-sm"
           >
             <SelectValue placeholder="All races" />
           </SelectTrigger>
@@ -351,7 +392,7 @@ export function LeaderboardBrowser({
 
       {ratedLadder === "2v2" && roster !== "2v2" ? (
         <p className="text-xs text-muted-foreground">
-          {roster} matches count toward 2v2 ratings, so this tab shows 2v2 Elo and stats.
+          {roster} matches are rated on the {ladderLabel("2v2")} ladder, so this tab shows those ratings.
         </p>
       ) : null}
 
@@ -363,21 +404,40 @@ export function LeaderboardBrowser({
 
       <div
         ref={listTopRef}
-        className="flex min-h-[2.25rem] items-center justify-between gap-2 text-sm text-muted-foreground"
+        className="flex min-h-[2.25rem] flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
       >
         <span aria-live="polite">{rangedLabel}</span>
-        {hasActiveFilters ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={resetFilters}
-            className="gap-1"
-          >
-            <X aria-hidden="true" />
-            Clear
-          </Button>
-        ) : null}
+        {/* Sorting only reorders, so on phones it sits with the list it changes. */}
+        <div className="ml-auto flex items-center gap-2">
+          {hasActiveFilters ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              className="gap-1 max-md:min-h-[2.75rem]"
+            >
+              <X aria-hidden="true" />
+              Clear
+            </Button>
+          ) : null}
+          <Select value={sort.key} onValueChange={selectSort}>
+            <SelectTrigger
+              aria-label="Sort by"
+              className="h-10 min-h-10 w-[7.5rem] shrink-0 justify-start gap-1.5 rounded-lg border-input/80 bg-background/80 px-3 md:hidden [&>svg:last-child]:ml-auto"
+            >
+              <ArrowDownWideNarrow className="h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(filters.race === "all" ? CAREER_SORTS : RACE_SORTS).map((option) => (
+                <SelectItem key={option.key} value={option.key}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {awaitingHistory ? (
@@ -408,6 +468,7 @@ export function LeaderboardBrowser({
                 <LeaderboardRow
                   key={row.player.id}
                   player={row.player}
+                  place={places.get(row.player.id) ?? row.rank}
                   raceRow={row}
                   race={deferredFilters.race === "all" ? undefined : deferredFilters.race}
                   isHighlighted={namesMatch(row.player.name, highlightedName)}
@@ -418,12 +479,15 @@ export function LeaderboardBrowser({
                 <LeaderboardRow
                   key={player.id}
                   player={player}
+                  place={places.get(player.id) ?? player.rank}
+                  showMatches={sort.key === "matches"}
                   isHighlighted={namesMatch(player.name, highlightedName)}
                   onSelect={selectPlayer}
                 />
               ))}
           <LeaderboardTable
             players={visiblePlayers}
+            places={places}
             raceRows={visibleRaceRows ?? undefined}
             race={deferredFilters.race === "all" ? undefined : deferredFilters.race}
             sort={sort}
@@ -452,6 +516,11 @@ export function LeaderboardBrowser({
         players={[...board.players, ...board.unlistedPlayers]}
         matches={board.matches}
         history={data}
+        sizeStandings={
+          roster && !isAllRoster(roster) && roster !== "2v2"
+            ? { label: roster, ladder: ratedLadder, players: board.players }
+            : undefined
+        }
         historyStatus={!summary ? "ready" : historyFailed ? "error" : "loading"}
         onRetryHistory={onNeedHistory}
         open={selectedPlayerId !== null}

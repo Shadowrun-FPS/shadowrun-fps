@@ -56,8 +56,8 @@ export const DEFAULT_LEADERBOARD_FILTERS: LeaderboardFilters = {
 };
 
 export const DEFAULT_LEADERBOARD_SORT: LeaderboardSort = {
-  key: "rank",
-  direction: "asc",
+  key: "elo",
+  direction: "desc",
 };
 
 export function getRankTier(elo: number): LeaderboardRankTier {
@@ -208,6 +208,42 @@ function comparePlayers(
     default:
       return first.rank - second.rank;
   }
+}
+
+/** Place of each entry, best first. Equal values share a place (1, 2, 2, 4). */
+export function sharedPlaces<T>(
+  entries: readonly T[],
+  idOf: (entry: T) => string,
+  valueOf: (entry: T) => number,
+): Map<string, number> {
+  const best = [...entries].sort((first, second) => {
+    const a = valueOf(first);
+    const b = valueOf(second);
+    return a === b ? 0 : b > a ? 1 : -1;
+  });
+  const places = new Map<string, number>();
+  let place = 0;
+  best.forEach((entry, index) => {
+    if (index === 0 || valueOf(entry) !== valueOf(best[index - 1])) place = index + 1;
+    places.set(idOf(entry), place);
+  });
+  return places;
+}
+
+/**
+ * The number beside each player for the current sort. It does not depend on the
+ * sort direction, so #1 is always the best, and Elo keeps the ladder rank.
+ */
+export function leaderboardPlaces(
+  players: readonly LeaderboardPlayer[],
+  key: LeaderboardSortKey,
+): Map<string, number> {
+  if (key === "wins" || key === "matches" || key === "winRate" || key === "kd") {
+    const valueOf = (player: LeaderboardPlayer) =>
+      key === "wins" || key === "matches" ? player[key] : numericOrLast(player[key]);
+    return sharedPlaces(players, (player) => player.id, valueOf);
+  }
+  return new Map(players.map((player) => [player.id, player.rank]));
 }
 
 export function filterLeaderboardPlayers(

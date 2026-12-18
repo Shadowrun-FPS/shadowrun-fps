@@ -29,5 +29,6 @@ export function ladderRoster(
 }
 
 export function ladderLabel(ladder: RankedLadderId): string {
-  return ladder === "2v2" ? "2v2" : "Team";
+  // Named for the sizes each one rates: 3v3 counts toward the smaller ladder.
+  return ladder === "2v2" ? "2v2/3v3" : "4v4+";
 }
