@@ -109,32 +109,24 @@ export default function EventsClient({ initialPosts }: EventsClientProps) {
 
   return (
     <article className="space-y-6 sm:space-y-8">
-      <section className="space-y-3 sm:space-y-4">
-        <p className="text-base text-muted-foreground sm:text-lg md:text-xl">
-          Stay connected with the latest Shadowrun FPS community events, LAN
-          parties, and community updates.
-        </p>
-
-        {canManageContent && (
-          <div className="flex flex-wrap gap-3 sm:gap-4">
-            <Button
-              onClick={() => setIsDialogOpen(true)}
-              className="flex items-center gap-2"
-            >
-              <PlusCircle className="h-4 w-4" />
-              Create Post
-            </Button>
-            <Button variant="outline" onClick={() => setIsManagerOpen(true)}>
-              Manage Posts
-            </Button>
-          </div>
-        )}
-      </section>
+      {canManageContent && (
+        <div className="flex flex-wrap gap-3 sm:gap-4">
+          <Button
+            onClick={() => setIsDialogOpen(true)}
+            className="flex items-center gap-2"
+          >
+            <PlusCircle className="h-4 w-4" />
+            Create Post
+          </Button>
+          <Button variant="outline" onClick={() => setIsManagerOpen(true)}>
+            Manage Posts
+          </Button>
+        </div>
+      )}
 
       <section className="space-y-3 sm:space-y-4">
-        <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
-          Community Events &amp; News
-        </h2>
+        {/* The hero already names the page; this keeps the heading order for screen readers. */}
+        <h2 className="sr-only">Community events and news</h2>
 
         {posts ? (
           <Suspense

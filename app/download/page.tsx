@@ -68,6 +68,7 @@ export default function DownloadPage() {
           href={LAUNCHER_SETUP_URL}
           label="Download launcher"
           className="mt-6 w-full sm:w-auto"
+          startsDownload
         />
 
         <ol className="mt-8 space-y-6">

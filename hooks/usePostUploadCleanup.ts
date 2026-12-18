@@ -27,22 +27,19 @@ export function usePostUploadCleanup(currentImageUrl: string) {
     sessionUploadsRef.current = [...sessionUploadsRef.current, url];
   }, []);
 
-  // After a successful save the final cover belongs to the post, so stop tracking.
-  const markSaved = useCallback(() => {
-    sessionUploadsRef.current = [];
-  }, []);
+  // Kept in a ref so `markSaved` sees the cover as it is at that moment.
+  const currentImageUrlRef = useRef(currentImageUrl);
+  currentImageUrlRef.current = currentImageUrl;
 
-  // Delete uploads that are no longer the selected cover (replaced, removed, or overwritten by a pasted URL).
-  useEffect(() => {
-    const replacedUrls = sessionUploadsRef.current.filter(
-      (url) => url !== currentImageUrl
+  // After a successful save the final cover belongs to the post. Any other
+  // upload from this session was replaced or removed, so delete it.
+  const markSaved = useCallback(() => {
+    const unused = sessionUploadsRef.current.filter(
+      (url) => url !== currentImageUrlRef.current
     );
-    if (replacedUrls.length === 0) return;
-    sessionUploadsRef.current = sessionUploadsRef.current.filter(
-      (url) => url === currentImageUrl
-    );
-    discardPostImages(replacedUrls);
-  }, [currentImageUrl]);
+    sessionUploadsRef.current = [];
+    discardPostImages(unused);
+  }, []);
 
   // Closing the composer or the tab without saving deletes what is left.
   useEffect(() => {

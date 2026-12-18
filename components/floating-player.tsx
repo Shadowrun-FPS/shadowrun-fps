@@ -402,7 +402,7 @@ function FloatingPlayerComponent({
                 {artist ? (
                   <span className="font-normal text-muted-foreground">
                     {" "}
-                    · {artist}
+                    by {artist}
                   </span>
                 ) : null}
               </div>

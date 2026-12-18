@@ -41,10 +41,7 @@ export function HomeBento() {
         <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-stretch lg:gap-5">
           <BentoCard className="justify-between">
             <div>
-              <p className="font-display text-xs font-semibold uppercase tracking-[0.2em] text-primary/90">
-                Play on PC
-              </p>
-              <h3 className="mt-2 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              <h3 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                 Install & jump in
               </h3>
               <p className="mt-2 max-w-xl text-sm text-muted-foreground sm:text-base">
@@ -60,10 +57,7 @@ export function HomeBento() {
             className="justify-between bg-gradient-to-b from-[var(--xbox-brand)]/8 to-card/22"
           >
             <div>
-              <p className="font-display text-xs font-semibold uppercase tracking-[0.2em] text-[var(--xbox-brand)]/95">
-                Play on Xbox
-              </p>
-              <h3 className="mt-2 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              <h3 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                 Get it on the Xbox Store
               </h3>
               <p className="mt-2 text-sm text-muted-foreground">
@@ -96,10 +90,7 @@ export function HomeBento() {
         </div>
 
         <div className="mx-auto flex max-w-lg flex-col items-center rounded-2xl bg-gradient-to-b from-[var(--discord-brand)]/6 to-card/20 px-6 py-8 text-center backdrop-blur-sm sm:px-8">
-          <p className="font-display text-xs font-semibold uppercase tracking-[0.2em] text-[var(--discord-brand)]/90">
-            Community
-          </p>
-          <h3 className="mt-2 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          <h3 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Discord
           </h3>
           <p className="mt-2 text-sm text-muted-foreground sm:text-base">

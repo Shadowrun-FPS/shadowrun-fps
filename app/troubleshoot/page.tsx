@@ -1,18 +1,11 @@
 import { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, Download } from "lucide-react";
 import { DocLayout } from "@/components/layouts/doc-layout";
 import { DocBulletItem, DocBulletList } from "@/components/docs/doc-bullet-list";
 import { DocCallout } from "@/components/docs/doc-callout";
 import { DocSection } from "@/components/docs/doc-section";
 import { TroubleshootDiscordCta } from "@/components/docs/troubleshoot-discord-cta";
-import { TroubleshootPageHero } from "@/components/docs/troubleshoot-hero";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { SectionTabs } from "@/components/docs/section-tabs";
 import { ogImages } from "@/lib/og-images";
 import { formatFaqAnswerText, getFaqsForTroubleshoot } from "@/lib/faqs";
 import { FAQsSection } from "./faqs-section";
@@ -44,6 +37,9 @@ export const metadata: Metadata = {
     images: ogImages("troubleshooting"),
   },
 };
+
+/** Leaves room for the section tabs that stay on screen on phones. */
+const SECTION = "max-md:scroll-mt-16";
 
 export default async function TroubleshootPage() {
   const faqs = await getFaqsForTroubleshoot();
@@ -83,45 +79,21 @@ export default async function TroubleshootPage() {
         }
       : null;
 
-  const howToSchema = {
+  // The registry fix is an ordinary entry, so link to it and describe its steps.
+  const registryFix = faqs.find((faq) => /pcid/i.test(faq.title));
+
+  const howToSchema = registryFix?.list.length ? {
     "@context": "https://schema.org",
     "@type": "HowTo",
     name: "Fix PCID / GFWL registry conflicts for Shadowrun FPS",
     description:
       "Clear the local Games for Windows Live Xlive folder and reinstall GFWL when Shadowrun FPS has PCID or networking conflicts on PC.",
-    step: [
-      {
-        "@type": "HowToStep",
-        position: 1,
-        name: "Uninstall GFWL",
-        text: "Uninstall Games for Windows Live components.",
-      },
-      {
-        "@type": "HowToStep",
-        position: 2,
-        name: "Open Registry Editor",
-        text: "Open regedit as administrator.",
-      },
-      {
-        "@type": "HowToStep",
-        position: 3,
-        name: "Locate the Xlive folder",
-        text: "Navigate to C:\\Users\\USERNAME\\AppData\\Local\\Microsoft\\Xlive",
-      },
-      {
-        "@type": "HowToStep",
-        position: 4,
-        name: "Delete the folder",
-        text: "Delete the entire Xlive folder.",
-      },
-      {
-        "@type": "HowToStep",
-        position: 5,
-        name: "Reinstall GFWL",
-        text: "Reinstall Games for Windows Live, then launch Shadowrun FPS.",
-      },
-    ],
-  };
+    step: registryFix.list.map((text, index) => ({
+      "@type": "HowToStep",
+      position: index + 1,
+      text,
+    })),
+  } : null;
 
   return (
     <>
@@ -135,35 +107,30 @@ export default async function TroubleshootPage() {
           dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema) }}
         />
       ) : null}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: jsonLd(howToSchema) }}
-      />
+      {howToSchema ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLd(howToSchema) }}
+        />
+      ) : null}
       <DocLayout>
         <article>
-          <TroubleshootPageHero />
+          <SectionTabs
+            items={[
+              { id: "errors", label: "Errors" },
+              { id: "controller", label: "Controller" },
+              { id: "getting-game", label: "Getting the game" },
+              { id: "connection", label: "Connection" },
+            ]}
+          />
 
-          <div className="space-y-10 pt-6 sm:space-y-12 sm:pt-8 md:space-y-14 md:pt-10">
-            <DocSection id="errors" title="Common errors">
-              <div className="space-y-4 sm:space-y-5">
-                <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
-                  Find solutions to common issues and error messages below.
-                  Expand an item for the fix.
-                </p>
-                <div className="rounded-2xl border border-border/50 bg-card/25 p-4 shadow-sm sm:p-6 md:p-8">
-                  <FAQsSection initialFaqs={faqs} />
-                </div>
-              </div>
+          <div className="space-y-10 sm:space-y-12 md:space-y-14">
+            <DocSection id="errors" title="Common errors" className={SECTION}>
+              <FAQsSection initialFaqs={faqs} />
             </DocSection>
 
-            <DocSection id="controller" title="Controller setup">
-              <Card className="border-border/60 bg-card/40 shadow-sm">
-                <CardHeader className="px-4 sm:px-6">
-                  <CardTitle className="text-lg sm:text-xl">
-                    Controller configuration
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4 px-4 text-sm sm:px-6 sm:text-base">
+            <DocSection id="controller" title="Controller setup" className={SECTION}>
+              <div className="space-y-4 text-sm sm:text-base">
                   <div>
                     <p className="mb-2 font-semibold text-foreground">
                       Xbox controllers
@@ -171,7 +138,8 @@ export default async function TroubleshootPage() {
                     <DocBulletList>
                       <DocBulletItem>Natively supported</DocBulletItem>
                       <DocBulletItem>
-                        Must be enabled in main menu settings
+                        In the main menu, go to Settings &gt; Gamepad and set
+                        the input to Gamepad
                       </DocBulletItem>
                     </DocBulletList>
                   </div>
@@ -223,22 +191,13 @@ export default async function TroubleshootPage() {
                       </DocBulletItem>
                     </DocBulletList>
                   </DocCallout>
-                </CardContent>
-              </Card>
+              </div>
             </DocSection>
 
-            <DocSection
-              id="getting-game"
-              title="Getting the game"
-            >
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Card className="border-border/60 bg-card/40 shadow-sm">
-                  <CardHeader className="px-4 sm:px-6">
-                    <CardTitle className="text-lg sm:text-xl">
-                      PC version
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2.5 px-4 text-sm sm:px-6 sm:text-base">
+            <DocSection id="getting-game" title="Getting the game" className={SECTION}>
+              <div className="grid gap-6 text-sm sm:grid-cols-2 sm:text-base">
+                <div className="space-y-2.5">
+                  <h3 className="font-semibold text-foreground">PC version</h3>
                     <p className="text-muted-foreground">
                       Install from the{" "}
                       <Link
@@ -260,18 +219,12 @@ export default async function TroubleshootPage() {
                         Follow the setup prompts, then click Play
                       </DocBulletItem>
                       <DocBulletItem>
-                        Discord server membership is required
+                        Version 1.5 requires Discord server membership
                       </DocBulletItem>
                     </DocBulletList>
-                  </CardContent>
-                </Card>
-                <Card className="border-border/60 bg-card/40 shadow-sm">
-                  <CardHeader className="px-4 sm:px-6">
-                    <CardTitle className="text-lg sm:text-xl">
-                      Xbox version
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2.5 px-4 text-sm sm:px-6 sm:text-base">
+                </div>
+                <div className="space-y-2.5">
+                  <h3 className="font-semibold text-foreground">Xbox version</h3>
                     <a
                       href="https://www.xbox.com/en-US/games/store/shadowrun/bsnjbk3gbdt3"
                       target="_blank"
@@ -291,114 +244,35 @@ export default async function TroubleshootPage() {
                     <p className="pt-1 font-medium text-primary">
                       Game is most active in private lobbies
                     </p>
-                  </CardContent>
-                </Card>
+                </div>
               </div>
             </DocSection>
 
-            <DocSection
-              id="connection"
-              title="Connection issues"
-            >
-              <Card className="border-border/60 bg-card/40 shadow-sm">
-                <CardContent className="space-y-5 px-4 pt-5 text-sm sm:px-6 sm:pt-6 sm:text-base">
-                  <div>
-                    <p className="mb-2 font-semibold text-foreground">
-                      Basic troubleshooting
-                    </p>
-                    <DocBulletList>
-                      <DocBulletItem>
-                        Enable open NAT or UPnP in router settings
-                      </DocBulletItem>
-                      <DocBulletItem>
-                        Verify open NAT status in Xbox Console Companion App
-                      </DocBulletItem>
-                      <DocBulletItem>
+            <DocSection id="connection" title="Connection issues" className={SECTION}>
+              <div className="text-sm sm:text-base">
+                <DocBulletList>
+                  <DocBulletItem>
+                    Enable open NAT or UPnP in router settings
+                  </DocBulletItem>
+                  <DocBulletItem>
+                    Verify open NAT status in Xbox Console Companion App
+                  </DocBulletItem>
+                  <DocBulletItem>
+                    {registryFix ? (
+                      <a
+                        href={`#faq-${registryFix._id}`}
+                        className="!min-h-0 !min-w-0 font-medium text-primary underline-offset-4 hover:underline"
+                      >
                         Check for PCID registry conflicts
-                      </DocBulletItem>
-                      <DocBulletItem>
-                        Contact ISP about Carrier Grade NAT (CGNAT)
-                      </DocBulletItem>
-                    </DocBulletList>
-                  </div>
-                  <DocCallout variant="warning" title="Registry fix (PCID / GFWL)">
-                    <ol className="space-y-2">
-                      <li className="flex items-start gap-2">
-                        <span className="mt-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
-                          1
-                        </span>
-                        <span className="break-words text-muted-foreground">
-                          Uninstall GFWL components
-                        </span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="mt-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
-                          2
-                        </span>
-                        <span className="break-words text-muted-foreground">
-                          Open regedit as administrator
-                        </span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="mt-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
-                          3
-                        </span>
-                        <span className="min-w-0 flex-1 text-muted-foreground">
-                          Navigate to{" "}
-                          <code className="break-all rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-                            C:\Users\USERNAME\AppData\Local\Microsoft\Xlive
-                          </code>
-                        </span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="mt-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
-                          4
-                        </span>
-                        <span className="break-words text-muted-foreground">
-                          Delete the entire folder
-                        </span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="mt-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
-                          5
-                        </span>
-                        <span className="break-words text-muted-foreground">
-                          Reinstall GFWL
-                        </span>
-                      </li>
-                    </ol>
-                  </DocCallout>
-                </CardContent>
-              </Card>
-            </DocSection>
-
-            <DocSection title="What's next?">
-              <p className="text-sm text-muted-foreground sm:text-base">
-                If you still need the game, start with the launcher.
-              </p>
-              <div className="grid max-w-xl gap-3">
-                <Link
-                  href="/download"
-                  className="group flex min-h-[4.5rem] items-center gap-3 rounded-2xl border border-border/60 bg-muted/10 p-4 shadow-sm transition-colors hover:border-primary/30 hover:bg-muted/18 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:p-5"
-                >
-                  <div className="min-w-0 flex-1 text-left">
-                    <h3 className="flex items-center gap-2 font-semibold leading-snug text-foreground underline-offset-4 decoration-transparent transition-[color,text-decoration-color] group-hover:text-primary group-hover:underline group-hover:decoration-primary/60">
-                      <Download
-                        className="h-4 w-4 shrink-0 text-primary/80"
-                        aria-hidden
-                      />
-                      Download launcher
-                    </h3>
-                    <p className="mt-1 text-sm leading-snug text-muted-foreground">
-                      Install the launcher, sign in with Discord, then click
-                      Play
-                    </p>
-                  </div>
-                  <ChevronRight
-                    className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
-                    aria-hidden
-                  />
-                </Link>
+                      </a>
+                    ) : (
+                      "Check for PCID registry conflicts"
+                    )}
+                  </DocBulletItem>
+                  <DocBulletItem>
+                    Contact ISP about Carrier Grade NAT (CGNAT)
+                  </DocBulletItem>
+                </DocBulletList>
               </div>
             </DocSection>
 

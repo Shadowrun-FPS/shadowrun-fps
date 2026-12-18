@@ -95,7 +95,7 @@ export function RivalCard({
           <p className="mt-1 text-sm text-muted-foreground">
             {featured.recent.meetings} meetings in the last 30 days
             {featured.recent.lastFinishedAt
-              ? ` · Last meeting ${formatMatchDateTime(featured.recent.lastFinishedAt)}`
+              ? `, last on ${formatMatchDateTime(featured.recent.lastFinishedAt)}`
               : ""}
           </p>
           <ResultPips results={featured.recent.lastFive} className="mt-3" />

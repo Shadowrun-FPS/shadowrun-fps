@@ -452,11 +452,11 @@ export function RecentForm({
               <p className="tabular-nums">{tooltip.value.toFixed(1)} kills / round</p>
               {tooltip.point.kills != null && tooltip.point.rounds != null ? (
                 <p className="tabular-nums text-muted-foreground">
-                  {tooltip.point.kills} kills · {tooltip.point.rounds} rounds
+                  {tooltip.point.kills} kills in {tooltip.point.rounds} rounds
                 </p>
               ) : null}
               <p className="text-muted-foreground">
-                {tooltip.point.map} · {tooltip.point.mode}
+                {tooltip.point.mode} on {tooltip.point.map}
               </p>
               <p className="text-muted-foreground">
                 {OUTCOME_LABEL[tooltip.point.outcome]} {tooltip.point.scoreLabel}

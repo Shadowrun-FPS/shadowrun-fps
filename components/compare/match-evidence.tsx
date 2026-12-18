@@ -15,7 +15,7 @@ const OUTCOME_LABEL = {
 } as const;
 
 function resultText(item: CompareEvidence): string {
-  return `${OUTCOME_LABEL[item.outcome]} ${item.scoreLabel}${item.statsRecorded ? "" : " · No stats"}`;
+  return `${OUTCOME_LABEL[item.outcome]} ${item.scoreLabel}${item.statsRecorded ? "" : " (no stats)"}`;
 }
 
 export function MatchEvidence({

@@ -61,7 +61,7 @@ export function projectSlimMatches(seriesList: RankedMatchSeries[]): Leaderboard
     return {
       id: series.id,
       finishedAt: series.playedAt,
-      map: mapNames.join(" · ") || "Unknown",
+      map: mapNames.join(", ") || "Unknown",
       maps: mapNames,
       mode: series.format === "bo3" ? "Best of 3" : (leadGame?.mode ?? "Ranked"),
       number: series.number,

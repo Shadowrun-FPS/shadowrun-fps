@@ -1,8 +1,8 @@
 "use client";
 
-import type { MouseEventHandler } from "react";
+import { useEffect, useState, type MouseEvent, type MouseEventHandler } from "react";
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Check, Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,12 @@ interface DownloadButtonProps {
   ariaCurrent?: "page";
   className?: string;
   onClick?: MouseEventHandler<HTMLAnchorElement>;
+  /** For links that download a file: say so for a moment after the click. */
+  startsDownload?: boolean;
 }
+
+/** Long enough to read, then the button is ready for another try. */
+const STARTED_MS = 4000;
 
 /**
  * Every Download button on the site. Shape and hover live in the `download`
@@ -32,11 +37,26 @@ export function DownloadButton({
   ariaCurrent,
   className,
   onClick,
+  startsDownload = false,
 }: DownloadButtonProps) {
+  const [started, setStarted] = useState(false);
+
+  useEffect(() => {
+    if (!started) return;
+    const timer = setTimeout(() => setStarted(false), STARTED_MS);
+    return () => clearTimeout(timer);
+  }, [started]);
+
+  // The browser gives no progress for a plain file link, so this only confirms the click.
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(event);
+    if (startsDownload && !event.defaultPrevented) setStarted(true);
+  };
+
   const content = (
     <>
-      <Download aria-hidden="true" />
-      {label}
+      {started ? <Check aria-hidden="true" /> : <Download aria-hidden="true" />}
+      <span aria-live="polite">{started ? "Download starting" : label}</span>
     </>
   );
   return (
@@ -47,11 +67,11 @@ export function DownloadButton({
       className={cn(size === "lg" && "h-12 px-8 text-base", className)}
     >
       {href.startsWith("/") ? (
-        <Link href={href} aria-label={ariaLabel} aria-current={ariaCurrent} onClick={onClick}>
+        <Link href={href} aria-label={ariaLabel} aria-current={ariaCurrent} onClick={handleClick}>
           {content}
         </Link>
       ) : (
-        <a href={href} aria-label={ariaLabel} onClick={onClick}>
+        <a href={href} aria-label={ariaLabel} onClick={handleClick}>
           {content}
         </a>
       )}

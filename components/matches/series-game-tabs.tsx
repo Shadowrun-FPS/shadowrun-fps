@@ -71,7 +71,10 @@ export const SeriesGameTabs = memo(function SeriesGameTabs({
             >
               Game {game.gameNumber}
               <span className="ml-2 text-xs opacity-80">
-                {game.mapName} · {game.score[1]}–{game.score[0]}
+                {game.mapName}{" "}
+                <span className="ml-0.5 tabular-nums">
+                  {game.score[1]}–{game.score[0]}
+                </span>
               </span>
             </button>
           );

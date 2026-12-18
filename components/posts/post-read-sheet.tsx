@@ -1,6 +1,8 @@
 "use client";
 
+import { AddToCalendar } from "@/components/posts/add-to-calendar";
 import { PostCoverImage } from "@/components/posts/post-cover-image";
+import { PostDateLabel } from "@/components/posts/post-date-label";
 import { PostTypeBadge } from "@/components/posts/post-type-badge";
 import {
   Sheet,
@@ -9,7 +11,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { formatPostDate } from "@/lib/post-date";
+import { isUpcomingPost } from "@/lib/post-date";
 import type { Post } from "@/types";
 
 interface PostReadSheetProps {
@@ -38,18 +40,19 @@ export function PostReadSheet({ post, onOpenChange }: PostReadSheetProps) {
               <SheetHeader className="space-y-3 text-left">
                 <div className="flex flex-wrap items-center gap-2">
                   <PostTypeBadge type={post.type} />
-                  <span
+                  <PostDateLabel
+                    post={post}
+                    pattern="MMMM d, yyyy"
                     className="text-sm text-muted-foreground"
-                    suppressHydrationWarning
-                  >
-                    {formatPostDate(post, "MMMM d, yyyy")}
-                  </span>
+                  />
                 </div>
                 <SheetTitle className="text-2xl font-bold leading-tight">
                   {post.title}
                 </SheetTitle>
                 <SheetDescription>By {post.author}</SheetDescription>
               </SheetHeader>
+              {/* The sheet only opens in the browser, so "today" is the reader's. */}
+              {isUpcomingPost(post) ? <AddToCalendar post={post} /> : null}
               {post.description ? (
                 <p className="whitespace-pre-line break-words text-base leading-relaxed text-foreground/90">
                   {post.description}

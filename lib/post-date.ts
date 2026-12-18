@@ -39,14 +39,24 @@ function getPostDateValue(post: Pick<Post, "datePublished" | "date">) {
   return post.datePublished || post.date;
 }
 
+/** With a start time this is that instant, so the day follows the reader's time zone. */
 export function getPostDate(
-  post: Pick<Post, "datePublished" | "date">
+  post: Pick<Post, "datePublished" | "date" | "startsAt">
 ): Date | undefined {
-  return parsePostDate(getPostDateValue(post));
+  return parsePostDate(post.startsAt || getPostDateValue(post));
+}
+
+/** The instant of `HH:mm` on a local calendar day, or "" without a time. */
+export function combineDateAndTime(day: Date, time: string): string {
+  const match = time.match(/^([01]\d|2[0-3]):([0-5]\d)/);
+  if (!match) return "";
+  const start = new Date(day);
+  start.setHours(Number(match[1]), Number(match[2]), 0, 0);
+  return start.toISOString();
 }
 
 export function formatPostDate(
-  post: Pick<Post, "datePublished" | "date">,
+  post: Pick<Post, "datePublished" | "date" | "startsAt">,
   pattern = "MMM d, yyyy"
 ): string {
   const date = getPostDate(post);
@@ -55,7 +65,7 @@ export function formatPostDate(
 
 /** True while the post's calendar day is today or later. */
 export function isUpcomingPost(
-  post: Pick<Post, "datePublished" | "date" | "type">,
+  post: Pick<Post, "datePublished" | "date" | "startsAt" | "type">,
   now: Date = new Date()
 ): boolean {
   if (post.type !== "EVENT") return false;

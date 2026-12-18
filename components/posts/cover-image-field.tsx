@@ -1,11 +1,18 @@
 "use client";
 
-import { AlertCircle, Image as LibraryIcon, ImagePlus, Loader2, Trash2, UploadCloud } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  AlertCircle,
+  Image as LibraryIcon,
+  ImagePlus,
+  Loader2,
+  Trash2,
+  Undo2,
+  UploadCloud,
+} from "lucide-react";
+import { useCallback, useRef, useState } from "react";
 import { MediaLibraryDialog } from "@/components/posts/media-library-dialog";
 import { PostCoverImage } from "@/components/posts/post-cover-image";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   POST_IMAGE_ACCEPT,
@@ -14,8 +21,6 @@ import {
 } from "@/lib/post-media-client";
 import { normalizeImageUrl } from "@/lib/post-display";
 import { cn } from "@/lib/utils";
-
-const PREVIEW_DEBOUNCE_MS = 800;
 
 interface CoverImageFieldProps {
   value: string;
@@ -27,7 +32,7 @@ interface CoverImageFieldProps {
   disabled?: boolean;
 }
 
-/** Cover image control: drop or choose a file, or paste an image URL. */
+/** Cover image control: drop or choose a file, or reuse one from the library. */
 export function CoverImageField({
   value,
   onChange,
@@ -40,18 +45,12 @@ export function CoverImageField({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadPercent, setUploadPercent] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = useState(value);
-  const [previewFailed, setPreviewFailed] = useState(false);
+  // The cover that Remove took off, so it can be put back.
+  const [removedUrl, setRemovedUrl] = useState("");
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
-
-  // Typed URLs preview after a pause so each keystroke does not fetch an image.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setPreviewUrl(normalizeImageUrl(value));
-      setPreviewFailed(false);
-    }, PREVIEW_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [value]);
+  const previewUrl = normalizeImageUrl(value);
+  const previewFailed = Boolean(previewUrl) && failedUrl === previewUrl;
 
   const handleFile = useCallback(
     async (file: File | undefined) => {
@@ -70,9 +69,6 @@ export function CoverImageField({
         const url = await uploadPostImage(file, setUploadPercent);
         onUploaded?.(url);
         onChange(url);
-        // Uploaded files preview right away.
-        setPreviewUrl(url);
-        setPreviewFailed(false);
       } catch (uploadFailure) {
         setUploadError(
           uploadFailure instanceof Error
@@ -122,7 +118,7 @@ export function CoverImageField({
               alt="Cover image preview"
               sizes="320px"
               fallback={false}
-              onLoadError={() => setPreviewFailed(true)}
+              onLoadError={() => setFailedUrl(previewUrl)}
             />
           </div>
         ) : (
@@ -130,6 +126,7 @@ export function CoverImageField({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={disabled || isUploading}
+            aria-describedby={message ? "imageUrl-error" : undefined}
             className="flex aspect-video w-full flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground transition-colors hover:bg-muted/40 disabled:cursor-not-allowed touch-manipulation"
           >
             <UploadCloud className="h-8 w-8" aria-hidden="true" />
@@ -139,6 +136,24 @@ export function CoverImageField({
             <span className="text-xs">JPEG, PNG, WebP, or GIF up to 4MB</span>
           </button>
         )}
+
+        {/* Laid over the drop zone, which is itself a button and cannot hold one. */}
+        {removedUrl && !value && !isUploading ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={disabled}
+            onClick={() => {
+              onChange(removedUrl);
+              setRemovedUrl("");
+            }}
+            className="absolute right-2 top-2 min-h-[2.75rem] touch-manipulation sm:min-h-0"
+          >
+            <Undo2 className="h-4 w-4" aria-hidden="true" />
+            Undo remove
+          </Button>
+        ) : null}
 
         {isUploading ? (
           <div
@@ -154,7 +169,8 @@ export function CoverImageField({
               />
             </div>
             <span className="text-xs text-muted-foreground">
-              Uploading {uploadPercent}%
+              {/* The percentage covers sending the file; the server then cleans and stores it. */}
+              {uploadPercent < 100 ? `Uploading ${uploadPercent}%` : "Processing image…"}
             </span>
           </div>
         ) : null}
@@ -180,8 +196,8 @@ export function CoverImageField({
             disabled={disabled || isUploading}
             onClick={() => fileInputRef.current?.click()}
           >
-            <UploadCloud className="mr-2 h-4 w-4" />
-            Replace image
+            <UploadCloud className="h-4 w-4" aria-hidden="true" />
+            Replace
           </Button>
         ) : null}
         <Button
@@ -191,21 +207,23 @@ export function CoverImageField({
           disabled={disabled || isUploading}
           onClick={() => setIsLibraryOpen(true)}
         >
-          <LibraryIcon className="mr-2 h-4 w-4" />
-          Choose from library
+          <LibraryIcon className="h-4 w-4" aria-hidden="true" />
+          {value ? "Library" : "Choose from library"}
         </Button>
         {value ? (
           <Button
             type="button"
             variant="ghost"
             size="sm"
+            className="text-red-400 hover:bg-red-500/15 hover:text-red-300"
             disabled={disabled || isUploading}
             onClick={() => {
+              setRemovedUrl(value);
               onChange("");
               setUploadError(null);
             }}
           >
-            <Trash2 className="mr-2 h-4 w-4" />
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
             Remove
           </Button>
         ) : null}
@@ -221,33 +239,14 @@ export function CoverImageField({
         }}
       />
 
-      <div className="space-y-1.5">
-        <Label htmlFor="imageUrl" className="text-xs text-muted-foreground">
-          Or paste an image URL
-        </Label>
-        <Input
-          id="imageUrl"
-          name="imageUrl"
-          value={value}
-          onChange={(event) => {
-            setUploadError(null);
-            onChange(event.target.value);
-          }}
-          disabled={disabled || isUploading}
-          placeholder="https://example.com/image.jpg"
-          maxLength={500}
-          className="min-h-[44px] border-2 text-base sm:min-h-[40px] sm:text-sm"
-        />
-      </div>
-
-      {previewFailed && value ? (
+      {previewFailed ? (
         <p className="flex items-center gap-1 text-xs text-destructive">
           <AlertCircle className="h-3 w-3" />
-          Failed to load image. Check the URL.
+          This image could not be loaded. Choose another.
         </p>
       ) : null}
       {message ? (
-        <p className="flex items-center gap-1 text-xs text-destructive">
+        <p id="imageUrl-error" className="flex items-center gap-1 text-xs text-destructive">
           <AlertCircle className="h-3 w-3" />
           {message}
         </p>

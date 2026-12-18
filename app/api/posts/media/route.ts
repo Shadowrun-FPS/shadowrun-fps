@@ -3,6 +3,7 @@ import { AppError, createError } from "@/lib/error-handling";
 import { withApiSecurity } from "@/lib/api-wrapper";
 import { findPostImageUrlsInUse } from "@/lib/posts";
 import { canManageContentLive } from "@/lib/content-auth";
+import { stripImageMetadata } from "@/lib/post-image";
 import { secureLogger } from "@/lib/secure-logger";
 import {
   MAX_POST_IMAGE_BYTES,
@@ -21,7 +22,7 @@ const MAX_REQUEST_BYTES = MAX_POST_IMAGE_BYTES + 256 * 1024;
 async function postMediaHandler(req: NextRequest) {
   if (!isMediaStorageConfigured()) {
     throw new AppError(
-      "Image uploads are not configured. Paste an image URL instead.",
+      "Image uploads are not configured.",
       503,
       "MEDIA_NOT_CONFIGURED"
     );
@@ -46,7 +47,17 @@ async function postMediaHandler(req: NextRequest) {
     throw createError.badRequest("Upload a JPEG, PNG, WebP, or GIF image");
   }
 
-  const url = await uploadPostImage(bytes, imageType);
+  // Photos can carry the GPS location they were taken at, and uploads are public.
+  const cleanBytes = await stripImageMetadata(bytes, imageType.extension).catch(
+    (error: unknown) => {
+      secureLogger.warn("Post image could not be processed", {
+        reason: error instanceof Error ? error.message : "unknown",
+      });
+      throw createError.badRequest("That image could not be read. Try another file.");
+    }
+  );
+
+  const url = await uploadPostImage(cleanBytes, imageType);
 
   secureLogger.info("Post image uploaded", { size: file.size });
 

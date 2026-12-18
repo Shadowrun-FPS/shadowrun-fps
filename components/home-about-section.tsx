@@ -1,5 +1,4 @@
 import { HomeSectionHeading } from "@/components/home-section-heading";
-import { ScrollReveal } from "@/components/scroll-reveal";
 
 const TIMELINE = [
   {
@@ -22,40 +21,34 @@ const TIMELINE = [
 export function HomeAboutSection() {
   return (
     <div className="mx-auto max-w-5xl">
-      <ScrollReveal>
-        <HomeSectionHeading>Why this hub exists</HomeSectionHeading>
-      </ScrollReveal>
+      <HomeSectionHeading>Why this hub exists</HomeSectionHeading>
 
-      <ScrollReveal staggerIndex={1}>
-        <p className="mx-auto mb-10 max-w-3xl text-center text-lg font-medium leading-relaxed text-foreground sm:text-xl md:text-2xl">
-          <span className="text-balance">
-            One place for the{" "}
-            <strong className="font-semibold text-primary">free launcher</strong>
-            ,{" "}
-            <strong className="font-semibold text-primary">matchmaking</strong>
-            , and the{" "}
-            <strong className="font-semibold text-primary">community</strong>{" "}
-            that keeps Shadowrun FPS playable.
-          </span>
-        </p>
-      </ScrollReveal>
+      <p className="mx-auto mb-10 max-w-3xl text-center text-lg font-medium leading-relaxed text-foreground sm:text-xl md:text-2xl">
+        <span className="text-balance">
+          One place for the{" "}
+          <strong className="font-semibold text-primary">free launcher</strong>
+          ,{" "}
+          <strong className="font-semibold text-primary">matchmaking</strong>
+          , and the{" "}
+          <strong className="font-semibold text-primary">community</strong>{" "}
+          that keeps Shadowrun FPS playable.
+        </span>
+      </p>
 
       <div className="relative overflow-hidden rounded-2xl bg-card/5 p-6 backdrop-blur-sm sm:p-8 md:p-10">
         <div className="grid gap-8 md:grid-cols-3 md:gap-6">
-          {TIMELINE.map((item, i) => (
-            <ScrollReveal key={item.title} staggerIndex={i}>
-              <div className="relative text-center">
-                <div className="font-display text-sm font-bold uppercase tracking-wider text-primary">
-                  {item.year}
-                </div>
-                <h3 className="mt-2 font-display text-lg font-semibold text-foreground">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  {item.body}
-                </p>
+          {TIMELINE.map((item) => (
+            <div key={item.title} className="relative text-center">
+              <div className="font-display text-sm font-bold uppercase tracking-wider text-primary">
+                {item.year}
               </div>
-            </ScrollReveal>
+              <h3 className="mt-2 font-display text-lg font-semibold text-foreground">
+                {item.title}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                {item.body}
+              </p>
+            </div>
           ))}
         </div>
       </div>

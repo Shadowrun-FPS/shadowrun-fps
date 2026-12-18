@@ -106,7 +106,7 @@ function perRound(
       `${decimal(value)} ${noun} per match. Round counts were unavailable`,
       value,
       sample.matches,
-      `per match · ${noun} in ${statRows} of ${sample.matches}`,
+      `per match, ${noun} in ${statRows} of ${sample.matches}`,
       sample.matches >= LOW_SAMPLE_MATCHES,
     );
   }
@@ -378,7 +378,7 @@ export function buildMetricRows(players: PlayerSample[]): MetricRow[] {
               `${formatBonus(value)} scoreboard bonus per match. Round counts were unavailable`,
               value > 0 ? value : null,
               sample.matches,
-              `per match · bonus in ${sample.statRows} of ${sample.matches}`,
+              `per match, bonus in ${sample.statRows} of ${sample.matches}`,
               sample.matches >= LOW_SAMPLE_MATCHES && value > 0,
             );
           }

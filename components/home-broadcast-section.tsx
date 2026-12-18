@@ -1,7 +1,6 @@
 import { HomeBroadcastVideo } from "@/components/home-broadcast-video";
 import { HomeSectionHeading } from "@/components/home-section-heading";
 import { HomeClientExtras } from "@/components/home/home-client-extras";
-import { ScrollReveal } from "@/components/scroll-reveal";
 import { VisibleMount } from "@/components/visible-mount";
 import { isBroadcastActive } from "@/lib/featured-video";
 import { fetchFeaturedVideoSettingsServer } from "@/lib/featured-video-server";
@@ -55,14 +54,12 @@ export async function HomeBroadcastSection() {
       />
       <div className="relative z-20 mx-auto max-w-7xl px-3 sm:px-4 md:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl">
-          <ScrollReveal>
-            <div className="mb-8 flex flex-col items-center gap-1.5 text-center sm:mb-10">
-              <HomeSectionHeading className="mb-0 w-full">
-                Broadcast
-              </HomeSectionHeading>
-              <HomeClientExtras />
-            </div>
-          </ScrollReveal>
+          <div className="mb-8 flex flex-col items-center gap-1.5 text-center sm:mb-10">
+            <HomeSectionHeading className="mb-0 w-full">
+              Broadcast
+            </HomeSectionHeading>
+            <HomeClientExtras />
+          </div>
           <div className="mt-2 sm:mt-4">
             <VisibleMount
               rootMargin="600px 0px"

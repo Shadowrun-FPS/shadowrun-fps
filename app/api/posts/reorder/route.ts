@@ -6,11 +6,12 @@ import { ObjectId } from "mongodb";
 import { canManageContentLive } from "@/lib/content-auth";
 import { createError } from "@/lib/error-handling";
 import { secureLogger } from "@/lib/secure-logger";
-import { invalidatePostsCache } from "@/lib/posts";
+import { parseReorderRequest } from "@/lib/post-input";
+import { changeRecord, invalidatePostsCache } from "@/lib/posts";
 import { withApiSecurity } from "@/lib/api-wrapper";
 import { revalidatePath } from "next/cache";
 
-// POST reorder posts - supports both single and bulk reordering
+// POST a new order for the posts.
 async function reorderPostsHandler(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
@@ -22,106 +23,44 @@ async function reorderPostsHandler(req: NextRequest) {
 
   const body = await req.json();
 
-  // Support both bulk reordering (array of posts) and single reordering (backward compatibility)
-  if (Array.isArray(body.posts)) {
-    // Bulk reordering
-    const { posts: reorderedPosts } = body;
+  const request = parseReorderRequest(body);
+  if (!request) {
+    throw createError.badRequest("Send every post once, with positions counted from 0");
+  }
 
-    if (!Array.isArray(reorderedPosts) || reorderedPosts.length === 0) {
-      throw createError.badRequest("Posts array is required and must not be empty");
-    }
-
-    // Validate all posts have _id and order
-    for (const post of reorderedPosts) {
-      if (!post._id || typeof post.order !== "number") {
-        throw createError.badRequest("Each post must have _id and order");
-      }
-      if (!ObjectId.isValid(post._id)) {
-        throw createError.badRequest(`Invalid post ID: ${post._id}`);
-      }
-    }
-
-    // Batch update all posts using bulkWrite
-    const bulkOps = reorderedPosts.map((post) => ({
-      updateOne: {
-        filter: { _id: new ObjectId(post._id) },
-        update: {
-          $set: {
-            order: post.order,
-            updatedAt: new Date(),
-          },
+  const bulkOps = request.posts.map((post) => ({
+    updateOne: {
+      filter: { _id: new ObjectId(post._id), deletedAt: { $exists: false } },
+      update: {
+        $set: {
+          order: post.order,
+          updatedAt: new Date(),
+          // Only the post that was moved, not the ones that shifted around it.
+          ...(post._id === request.movedId
+            ? { lastChange: changeRecord("moved", session.user) }
+            : {}),
         },
       },
-    }));
+    },
+  }));
 
-    const result = await db.collection("Posts").bulkWrite(bulkOps);
+  const result = await db.collection("Posts").bulkWrite(bulkOps);
 
-    // Invalidate cache and revalidate paths
-    invalidatePostsCache();
-    revalidatePath("/");
-    revalidatePath("/events");
+  // Invalidate cache and revalidate paths
+  invalidatePostsCache();
+  revalidatePath("/");
+  revalidatePath("/events");
 
-    secureLogger.info("Posts bulk reordered successfully", {
-      postCount: reorderedPosts.length,
-      modifiedCount: result.modifiedCount,
-      adminId: session.user.id,
-    });
+  secureLogger.info("Posts reordered successfully", {
+    postCount: request.posts.length,
+    modifiedCount: result.modifiedCount,
+    adminId: session.user.id,
+  });
 
-    return NextResponse.json({
-      success: true,
-      message: `Successfully updated order for ${result.modifiedCount} posts`,
-      modifiedCount: result.modifiedCount,
-    });
-  } else {
-    // Single reordering (backward compatibility)
-    const { postId, newIndex } = body;
-
-    if (!postId || typeof newIndex !== "number") {
-      throw createError.badRequest("Post ID and new index are required");
-    }
-
-    // Get all posts in the order readers see (matching the public list sort)
-    const posts = await db
-      .collection("Posts")
-      .find({})
-      .sort({ order: 1, date: 1, datePublished: 1 })
-      .toArray();
-
-    // Find the post to move
-    const currentIndex = posts.findIndex(
-      (post) => post._id.toString() === postId
-    );
-    if (currentIndex === -1) {
-      throw createError.notFound("Post not found");
-    }
-
-    // Reorder the posts
-    const [movedPost] = posts.splice(currentIndex, 1);
-    posts.splice(newIndex, 0, movedPost);
-
-    // Update all post orders
-    const bulkOps = posts.map((post, index) => ({
-      updateOne: {
-        filter: { _id: post._id },
-        update: { $set: { order: index, updatedAt: new Date() } },
-      },
-    }));
-
-    await db.collection("Posts").bulkWrite(bulkOps);
-
-    // Invalidate cache and revalidate paths
-    invalidatePostsCache();
-    revalidatePath("/");
-    revalidatePath("/events");
-
-    secureLogger.info("Post reordered successfully", {
-      postId,
-      newIndex,
-      adminId: session.user.id,
-    });
-
-    return NextResponse.json({ success: true });
-  }
+  return NextResponse.json({
+    success: true,
+    modifiedCount: result.modifiedCount,
+  });
 }
 
 export const POST = withApiSecurity(reorderPostsHandler, {
