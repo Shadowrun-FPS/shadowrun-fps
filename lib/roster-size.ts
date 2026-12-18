@@ -93,18 +93,33 @@ export function seriesMatchesRoster(
 }
 
 /**
+ * The ladder a size's matches are rated on. Larger sizes are normally team
+ * matches, but a size filed only under the 2v2 ladder (as 3v3 has been) reads
+ * from there, or its tab would list nobody.
+ */
+export function ladderHoldingRoster(
+  payload: LeaderboardPayload,
+  roster: string,
+): RankedLadderId {
+  if (isAllRoster(roster)) return "team";
+  if (roster === "2v2") return "2v2";
+  const recorded = (ladder: RankedLadderId) =>
+    payload.ladders[ladder].matches.some((match) => match.rosterLabel === roster);
+  return !recorded("team") && recorded("2v2") ? "2v2" : "team";
+}
+
+/**
  * 2v2 is its own Elo ladder, so the full duo board stays.
  * All keeps the team standings list and merges every recorded meeting from
  * both ladders (2v2 plus every team size).
- * Larger sizes share the team Elo. The list is the team players who have a
- * recorded match at that size, still ordered by team Elo.
+ * Other sizes list the players with a recorded match at that size, ordered by
+ * the Elo of the ladder those matches are rated on.
  */
 export function standingsForRoster(
   payload: LeaderboardPayload,
   roster: string,
 ): RankedLadderBoard {
-  const ladder = ladderForRoster(roster);
-  const board = payload.ladders[ladder];
+  const board = payload.ladders[ladderHoldingRoster(payload, roster)];
   if (roster === "2v2") return board;
   if (isAllRoster(roster)) {
     return {
@@ -116,6 +131,14 @@ export function standingsForRoster(
 
   const matches = board.matches.filter((match) => match.rosterLabel === roster);
   const played = new Set(matches.flatMap((match) => match.players.map((player) => player.id)));
+  return { ...standingsForSeats(board, played), matches };
+}
+
+/** A ladder's players cut to those in `played`, ranked among themselves. */
+export function standingsForSeats(
+  board: RankedLadderBoard,
+  played: ReadonlySet<string>,
+): Pick<RankedLadderBoard, "players" | "unlistedPlayers"> {
   const rankAmong = (players: LeaderboardPlayer[]): LeaderboardPlayer[] =>
     players
       .filter((player) => played.has(player.id))
@@ -125,7 +148,6 @@ export function standingsForRoster(
   return {
     players: rankAmong(board.players),
     unlistedPlayers: rankAmong(board.unlistedPlayers),
-    matches,
   };
 }
 

@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { RefreshCw, X } from "lucide-react";
+import { X } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 
@@ -21,6 +21,7 @@ import { PlayerSheet } from "@/components/leaderboard/player-sheet";
 import { RacePortrait } from "@/components/leaderboard/race-portrait";
 import { RankTierMark } from "@/components/leaderboard/rank-tier-mark";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import {
   Select,
@@ -30,6 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { LocalDateTime } from "@/components/local-date-time";
+import { useFlipList } from "@/hooks/use-flip-list";
 import { RosterSizeSwitch, useRosterSelection } from "@/components/matches/roster-size-switch";
 import {
   DEFAULT_LEADERBOARD_FILTERS,
@@ -42,8 +44,15 @@ import {
   sortLeaderboardPlayers,
 } from "@/lib/leaderboard-stats";
 import { ladderBoard } from "@/lib/ranked-ladder";
+import {
+  boardFromSummary,
+  highlightsFromSummary,
+  ladderFromSummary,
+  type LeaderboardSummary,
+} from "@/lib/leaderboard-summary";
 import { rankPlayersByRace, sortRaceLeaderboard } from "@/lib/player-race";
 import {
+  ladderHoldingRoster,
   postedLeaderboardRosters,
   standingsForRoster,
 } from "@/lib/roster-size";
@@ -65,23 +74,40 @@ const PLAYERS_PER_PAGE = 25;
 
 interface LeaderboardBrowserProps {
   data: LeaderboardPayload;
+  /** Set while `data` has no match history. Null once it does. */
+  summary: LeaderboardSummary | null;
+  historyFailed: boolean;
+  onNeedHistory: () => void;
   onRefresh: () => void;
   isRefreshing: boolean;
 }
 
 export function LeaderboardBrowser({
   data,
+  summary,
+  historyFailed,
+  onNeedHistory,
   onRefresh,
   isRefreshing,
 }: LeaderboardBrowserProps) {
   const { data: session } = useSession();
   const highlightedName = session?.user?.nickname || session?.user?.name || null;
-  const rosterLabels = useMemo(() => postedLeaderboardRosters(data), [data]);
-  const { roster, setRoster, ladder } = useRosterSelection(rosterLabels);
-  const board = useMemo(
-    () => (roster ? standingsForRoster(data, roster) : ladderBoard(data, ladder)),
-    [data, ladder, roster],
+  const rosterLabels = useMemo(
+    () => summary?.rosterLabels ?? postedLeaderboardRosters(data),
+    [data, summary],
   );
+  const { roster, setRoster, ladder } = useRosterSelection(rosterLabels);
+  const board = useMemo(() => {
+    if (!roster) return ladderBoard(data, ladder);
+    return summary ? boardFromSummary(data, roster, summary) : standingsForRoster(data, roster);
+  }, [data, ladder, roster, summary]);
+
+  // Usually the size's own ladder; player sheets open on whichever rates it.
+  const ratedLadder = !roster
+    ? ladder
+    : summary
+      ? ladderFromSummary(summary, roster)
+      : ladderHoldingRoster(data, roster);
 
   const [filters, setFilters] = useState<LeaderboardFilters>(
     DEFAULT_LEADERBOARD_FILTERS,
@@ -109,11 +135,19 @@ export function LeaderboardBrowser({
     if (known) setSelectedPlayerId(playerId);
   }, [board.players, board.unlistedPlayers]);
 
-  const highlights = useMemo(
-    () =>
-      getLeaderboardHighlights(board.players, board.matches, highlightScope),
-    [board.players, board.matches, highlightScope],
-  );
+  const highlights = useMemo(() => {
+    const stored =
+      summary && roster && highlightScope === "season"
+        ? highlightsFromSummary(summary, roster, board.players)
+        : null;
+    return stored ?? getLeaderboardHighlights(board.players, board.matches, highlightScope);
+  }, [board.players, board.matches, highlightScope, roster, summary]);
+
+  // Player sheets and the race filter are the parts that read match history.
+  useEffect(() => {
+    if (summary && (selectedPlayerId !== null || filters.race !== "all")) onNeedHistory();
+  }, [filters.race, onNeedHistory, selectedPlayerId, summary]);
+  const awaitingHistory = summary !== null && deferredFilters.race !== "all";
 
   const filteredPlayers = useMemo(
     () => filterLeaderboardPlayers(board.players, deferredFilters),
@@ -211,14 +245,22 @@ export function LeaderboardBrowser({
     setSelectedPlayerId(playerId);
   }, []);
 
+  const flipOrder = (visibleRaceRows ?? visiblePlayers)
+    .map((entry) => ("player" in entry ? entry.player.id : entry.id))
+    .join(",");
+  const listRef = useFlipList<HTMLDivElement>(flipOrder);
+
   const visibleCount = visibleRaceRows?.length ?? visiblePlayers.length;
-  const rangedLabel =
-    listedCount > 0
+  const rangedLabel = awaitingHistory
+    ? historyFailed
+      ? "Match history unavailable"
+      : "Loading match history…"
+    : listedCount > 0
       ? `Showing ${pageStart + 1}–${pageStart + visibleCount} of ${listedCount} players`
       : "0 players found";
 
   return (
-    <RankedLadderScope ladder={ladder} roster={roster ?? undefined}>
+    <RankedLadderScope ladder={ratedLadder} roster={roster ?? undefined}>
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
         <RosterSizeSwitch labels={rosterLabels} value={roster} onChange={setRoster} />
@@ -227,21 +269,7 @@ export function LeaderboardBrowser({
             <Button asChild variant="outline" size="sm">
               <Link href={rivalsOverviewHref(null, ladder, roster)}>Rivals</Link>
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onRefresh}
-              disabled={isRefreshing}
-            >
-              <RefreshCw
-                aria-hidden="true"
-                size={12}
-                style={{ width: 12, height: 12 }}
-                className={cn(isRefreshing && "animate-spin motion-reduce:animate-none")}
-              />
-              Refresh
-            </Button>
+            <RefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} label="Refresh" />
           </div>
           <p className="text-xs text-muted-foreground">
             Updated <LocalDateTime iso={data.updatedAt} />
@@ -295,6 +323,10 @@ export function LeaderboardBrowser({
         <Select
           value={filters.race}
           onValueChange={(value) => updateFilter("race", value as RankedRace | "all")}
+          // Start loading as the menu opens, so picking a race rarely waits.
+          onOpenChange={(open) => {
+            if (open && summary) onNeedHistory();
+          }}
         >
           <SelectTrigger
             id="leaderboard-race"
@@ -316,6 +348,12 @@ export function LeaderboardBrowser({
           </SelectContent>
         </Select>
       </div>
+
+      {ratedLadder === "2v2" && roster !== "2v2" ? (
+        <p className="text-xs text-muted-foreground">
+          {roster} matches count toward 2v2 ratings, so this tab shows 2v2 Elo and stats.
+        </p>
+      ) : null}
 
       {filters.race !== "all" ? (
         <p className="text-xs text-muted-foreground">
@@ -342,8 +380,24 @@ export function LeaderboardBrowser({
         ) : null}
       </div>
 
-      {listedCount > 0 ? (
+      {awaitingHistory ? (
+        historyFailed ? (
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">
+            <p>Race standings could not be loaded.</p>
+            <Button type="button" variant="outline" size="sm" onClick={onNeedHistory}>
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-2" role="status" aria-label="Loading race standings">
+            {[0, 1, 2, 3, 4, 5].map((row) => (
+              <div key={row} className="h-14 animate-pulse rounded-lg bg-muted/40" />
+            ))}
+          </div>
+        )
+      ) : listedCount > 0 ? (
         <div
+          ref={listRef}
           className={cn(
             "space-y-2 transition-opacity",
             isUpdating && "opacity-60",
@@ -398,6 +452,8 @@ export function LeaderboardBrowser({
         players={[...board.players, ...board.unlistedPlayers]}
         matches={board.matches}
         history={data}
+        historyStatus={!summary ? "ready" : historyFailed ? "error" : "loading"}
+        onRetryHistory={onNeedHistory}
         open={selectedPlayerId !== null}
         showRank={
           selectedPlayer

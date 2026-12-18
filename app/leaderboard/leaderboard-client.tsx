@@ -1,13 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LeaderboardBrowser } from "@/components/leaderboard/leaderboard-browser";
+import { LeaderboardSkeleton } from "@/components/ui/page-skeletons";
+import type { LeaderboardSummary } from "@/lib/leaderboard-summary";
 import { safeLog } from "@/lib/security";
 import type { LeaderboardPayload } from "@/types";
 
 interface LeaderboardClientProps {
+  /** Without match history when it comes with `initialSummary`. */
   initialData: LeaderboardPayload | null;
+  initialSummary: LeaderboardSummary | null;
 }
 
 async function fetchLeaderboard(): Promise<LeaderboardPayload> {
@@ -20,10 +24,37 @@ async function fetchLeaderboard(): Promise<LeaderboardPayload> {
 
 export default function LeaderboardClient({
   initialData,
+  initialSummary,
 }: LeaderboardClientProps) {
+  // Only fade content in when it replaces a skeleton, not on server-rendered loads.
+  const cameFromSkeleton = useRef(initialData === null);
   const [data, setData] = useState<LeaderboardPayload | null>(initialData);
   const [hasError, setHasError] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  // Set while `data` has no match history.
+  const [summary, setSummary] = useState<LeaderboardSummary | null>(initialSummary);
+  const [historyFailed, setHistoryFailed] = useState(false);
+  const historyRequested = useRef(false);
+
+  /** A payload from the API has everything, so the summary is no longer needed. */
+  const applyPayload = useCallback((payload: LeaderboardPayload) => {
+    setData(payload);
+    setSummary(null);
+    setHasError(false);
+  }, []);
+
+  const loadHistory = useCallback(() => {
+    if (historyRequested.current) return;
+    historyRequested.current = true;
+    setHistoryFailed(false);
+    fetchLeaderboard()
+      .then(applyPayload)
+      .catch((error) => {
+        safeLog.error("Match history failed to load:", error);
+        historyRequested.current = false;
+        setHistoryFailed(true);
+      });
+  }, [applyPayload]);
 
   useEffect(() => {
     if (initialData !== null) return;
@@ -31,10 +62,7 @@ export default function LeaderboardClient({
     let isCancelled = false;
     fetchLeaderboard()
       .then((payload) => {
-        if (!isCancelled) {
-          setData(payload);
-          setHasError(false);
-        }
+        if (!isCancelled) applyPayload(payload);
       })
       .catch((error) => {
         safeLog.error("Leaderboard client fallback failed:", error);
@@ -44,22 +72,19 @@ export default function LeaderboardClient({
     return () => {
       isCancelled = true;
     };
-  }, [initialData]);
+  }, [applyPayload, initialData]);
 
   const refresh = useCallback(() => {
     setIsRefreshing(true);
     fetchLeaderboard()
-      .then((payload) => {
-        setData(payload);
-        setHasError(false);
-      })
+      .then(applyPayload)
       .catch((error) => {
         safeLog.error("Leaderboard refresh failed:", error);
       })
       .finally(() => {
         setIsRefreshing(false);
       });
-  }, []);
+  }, [applyPayload]);
 
   if (!data) {
     if (hasError) {
@@ -70,27 +95,19 @@ export default function LeaderboardClient({
       );
     }
 
-    return (
-      <div className="space-y-3" aria-busy="true">
-        <div className="h-8 w-48 animate-pulse rounded bg-muted/50" />
-        <div className="grid gap-2 md:grid-cols-3">
-          {[1, 2, 3].map((placeholder) => (
-            <div
-              key={placeholder}
-              className="h-24 animate-pulse rounded-xl bg-muted/50"
-            />
-          ))}
-        </div>
-        <div className="h-64 animate-pulse rounded-xl bg-muted/40" />
-      </div>
-    );
+    return <LeaderboardSkeleton />;
   }
 
   return (
-    <LeaderboardBrowser
-      data={data}
-      onRefresh={refresh}
-      isRefreshing={isRefreshing}
-    />
+    <div className={cameFromSkeleton.current ? "animate-in fade-in duration-300" : undefined}>
+      <LeaderboardBrowser
+        data={data}
+        summary={summary}
+        historyFailed={historyFailed}
+        onNeedHistory={loadHistory}
+        onRefresh={refresh}
+        isRefreshing={isRefreshing}
+      />
+    </div>
   );
 }

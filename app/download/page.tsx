@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { DownloadButton } from "@/components/download-button";
 import {
   CHANGELOG_CHANNEL_URL,
   LAUNCHER_SETUP_URL,
@@ -63,16 +64,11 @@ export default function DownloadPage() {
           .
         </p>
 
-        <Button
-          asChild
-          size="lg"
-          className="mt-6 h-12 w-full text-base sm:w-auto"
-        >
-          <a href={LAUNCHER_SETUP_URL}>
-            <Download aria-hidden />
-            Download launcher
-          </a>
-        </Button>
+        <DownloadButton
+          href={LAUNCHER_SETUP_URL}
+          label="Download launcher"
+          className="mt-6 w-full sm:w-auto"
+        />
 
         <ol className="mt-8 space-y-6">
           {installSteps.map((step, index) => (

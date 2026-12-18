@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { parseRankedLadder } from "@/lib/ranked-ladder";
 import { DEFAULT_ROSTER_LABEL } from "@/lib/roster-size";
-import { cn } from "@/lib/utils";
+import { SlidingTabs } from "@/components/ui/sliding-tabs";
 import type { RankedLadderId } from "@/types";
 
 interface RankedScopeValue {
@@ -78,31 +78,12 @@ export function LadderSwitch({
   onChange: (ladder: RankedLadderId) => void;
 }) {
   return (
-    <div
-      className="inline-flex rounded-xl border border-border/80 bg-background/80 p-0.5"
-      role="tablist"
+    <SlidingTabs
+      className="inline-flex"
       aria-label="Ladder"
-    >
-      {OPTIONS.map((option) => {
-        const selected = ladder === option.id;
-        return (
-          <button
-            key={option.id}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            onClick={() => onChange(option.id)}
-            className={cn(
-              "h-8 rounded-[0.65rem] px-3 text-sm font-medium",
-              selected
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
+      options={OPTIONS}
+      value={ladder}
+      onChange={onChange}
+    />
   );
 }

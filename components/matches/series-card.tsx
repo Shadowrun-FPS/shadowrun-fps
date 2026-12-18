@@ -6,24 +6,42 @@ import Image from "next/image";
 import { ChevronDown, Trophy } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { RANKED_TEAM_LABELS } from "@/lib/leaderboard-stats";
 import { ladderLabel } from "@/lib/ranked-ladder";
 import { formatMatchDateTime } from "@/lib/match-date";
+import { loadSeriesDetail } from "@/lib/series-detail";
 import { cn } from "@/lib/utils";
-import type { RankedMatchGame, RankedMatchSeries, RankedTeamId } from "@/types";
+import type {
+  RankedMatchGameSummary,
+  RankedMatchSeries,
+  RankedMatchSeriesSummary,
+  RankedTeamId,
+} from "@/types";
 
-const SeriesGameTabs = dynamic(
-  () => import("./series-game-tabs").then((module) => module.SeriesGameTabs),
-  {
-    loading: () => (
-      <div className="h-40 animate-pulse rounded-md bg-muted/30" aria-busy="true" />
-    ),
-  },
-);
+const loadGameTabs = () => import("./series-game-tabs").then((module) => module.SeriesGameTabs);
+
+/** Holds roughly a scoreboard's height, so the page moves as little as possible. */
+function ScoreboardPlaceholder({ rosterLabel = "4v4" }: { rosterLabel?: string }) {
+  const seats = (Number.parseInt(rosterLabel, 10) || 4) * 2;
+  return (
+    <div
+      className="animate-pulse rounded-md bg-muted/30"
+      // A scoreboard is a fixed header plus one row per player.
+      style={{ height: `${9.5 + seats * 2.55}rem` }}
+      role="status"
+      aria-label="Loading scoreboard"
+    />
+  );
+}
+
+const SeriesGameTabs = dynamic(loadGameTabs, { loading: () => <ScoreboardPlaceholder /> });
 
 interface SeriesCardProps {
-  series: RankedMatchSeries;
+  series: RankedMatchSeriesSummary;
+  /** Passed when the page already holds this series with its scoreboards. */
+  fullSeries?: RankedMatchSeries;
   defaultExpanded?: boolean;
   initialGameId?: string | null;
   /** First card on the page. Its map is the largest image above the fold. */
@@ -36,7 +54,13 @@ function scoreText(team: RankedTeamId, value: number): string {
   return `${RANKED_TEAM_LABELS[team]} ${value}`;
 }
 
-function MapThumb({ game, priority = false }: { game: RankedMatchGame; priority?: boolean }) {
+function MapThumb({
+  game,
+  priority = false,
+}: {
+  game: RankedMatchGameSummary;
+  priority?: boolean;
+}) {
   if (!game.mapImage) {
     return (
       <div
@@ -64,6 +88,7 @@ function MapThumb({ game, priority = false }: { game: RankedMatchGame; priority?
 /** One ranked match, or a best-of-three series when the export groups games. */
 export const SeriesCard = memo(function SeriesCard({
   series,
+  fullSeries,
   defaultExpanded = false,
   initialGameId = null,
   priority = false,
@@ -71,10 +96,18 @@ export const SeriesCard = memo(function SeriesCard({
   selectablePlayerIds,
 }: SeriesCardProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+  // Mount the details on first open and keep them, so closing can animate.
+  const [hasOpened, setHasOpened] = useState(defaultExpanded);
+  const [loaded, setLoaded] = useState<RankedMatchSeries | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const details = fullSeries ?? loaded;
   const cardRef = useRef<HTMLDivElement>(null);
   const didScroll = useRef(false);
   const toggleExpanded = useCallback(
-    () => setIsExpanded((current) => !current),
+    () => {
+      setHasOpened(true);
+      setIsExpanded((current) => !current);
+    },
     [],
   );
   const detailsId = `series-details-${series.id}`;
@@ -91,8 +124,27 @@ export const SeriesCard = memo(function SeriesCard({
   const rnaScore = isSeries ? series.seriesScore[0] : (leadGame?.score[0] ?? 0);
 
   useEffect(() => {
-    if (defaultExpanded) setIsExpanded(true);
+    if (defaultExpanded) {
+      setHasOpened(true);
+      setIsExpanded(true);
+    }
   }, [defaultExpanded]);
+
+  useEffect(() => {
+    if (!hasOpened || fullSeries || loadFailed) return;
+    let cancelled = false;
+    // The scoreboard code is fetched alongside its data, not after it.
+    Promise.all([loadSeriesDetail(series.id, series.games.length), loadGameTabs()])
+      .then(([result]) => {
+        if (!cancelled) setLoaded(result);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fullSeries, hasOpened, loadFailed, series.games.length, series.id]);
 
   useEffect(() => {
     if (!defaultExpanded || didScroll.current) return;
@@ -110,15 +162,19 @@ export const SeriesCard = memo(function SeriesCard({
         className="flex w-full flex-col gap-3 p-4 text-left transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between"
       >
         <div className="space-y-1">
-          <div className="text-xs text-muted-foreground">
-            {formatMatchDateTime(series.playedAt)}
-            {" · "}
-            {sizeLabel}
-            {" · "}
-            {isSeries ? "Best of 3" : (leadGame?.mode ?? "Ranked")}
-            {!isSeries && leadGame?.rankedNumber
-              ? ` · #${leadGame.rankedNumber}`
-              : ""}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <span>{formatMatchDateTime(series.playedAt)}</span>
+            {[
+              sizeLabel,
+              isSeries ? "Best of 3" : (leadGame?.mode ?? "Ranked"),
+              !isSeries && leadGame?.rankedNumber ? `#${leadGame.rankedNumber}` : null,
+            ].map((chip) =>
+              chip ? (
+                <span key={chip} className="rounded bg-muted/60 px-1.5 py-0.5 font-medium">
+                  {chip}
+                </span>
+              ) : null,
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold">
             <span className="text-team-red">{scoreText(1, lineageScore)}</span>
@@ -148,7 +204,7 @@ export const SeriesCard = memo(function SeriesCard({
           </div>
           <ChevronDown
             className={cn(
-              "h-5 w-5 shrink-0 text-muted-foreground transition-transform",
+              "h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-300",
               isExpanded && "rotate-180",
             )}
             aria-hidden="true"
@@ -156,16 +212,49 @@ export const SeriesCard = memo(function SeriesCard({
         </div>
       </button>
 
-      {isExpanded ? (
-        <div id={detailsId} className="border-t border-border p-3 sm:p-4">
-          <SeriesGameTabs
-            series={series}
-            initialGameId={initialGameId}
-            onSelectPlayer={onSelectPlayer}
-            selectablePlayerIds={selectablePlayerIds}
-          />
+      {/* grid-rows 0fr -> 1fr animates to the content's real height, and CSS
+          transitions reverse cleanly if the card is toggled mid-animation. */}
+      <div
+        id={detailsId}
+        className={cn(
+          "grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+          isExpanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+        )}
+      >
+        <div
+          className={cn(
+            "min-h-0 overflow-hidden transition-[visibility] duration-300",
+            isExpanded ? "visible" : "invisible",
+          )}
+        >
+          {hasOpened ? (
+            <div className="border-t border-border p-3 sm:p-4">
+              {details ? (
+                <SeriesGameTabs
+                  series={details}
+                  initialGameId={initialGameId}
+                  onSelectPlayer={onSelectPlayer}
+                  selectablePlayerIds={selectablePlayerIds}
+                />
+              ) : loadFailed ? (
+                <div className="flex flex-col items-center gap-2 py-6 text-sm text-muted-foreground">
+                  <p>This scoreboard could not be loaded.</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setLoadFailed(false)}
+                  >
+                    Try again
+                  </Button>
+                </div>
+              ) : (
+                <ScoreboardPlaceholder rosterLabel={series.rosterLabel} />
+              )}
+            </div>
+          ) : null}
         </div>
-      ) : null}
+      </div>
     </Card>
   );
 });

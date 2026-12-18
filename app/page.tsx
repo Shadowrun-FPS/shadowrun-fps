@@ -3,15 +3,12 @@ import { Metadata } from "next";
 import DownloadButton from "@/components/download-button";
 import { HomeBento } from "@/components/home-bento";
 import { HomeAboutSection } from "@/components/home-about-section";
-import { HomeBroadcastVideo } from "@/components/home-broadcast-video";
-import { HomeSectionHeading } from "@/components/home-section-heading";
-import { ScrollReveal } from "@/components/scroll-reveal";
-import { VisibleMount } from "@/components/visible-mount";
-import { HomeClientExtras } from "@/components/home/home-client-extras";
+import { HomeBroadcastSection } from "@/components/home-broadcast-section";
 import { HomeFloatingPlayer } from "@/components/home/home-floating-player";
 import { HeroLogo } from "@/components/home/hero-logo";
 import { HERO_BACKGROUND_SRC } from "@/lib/hero-assets";
 import { ogImages } from "@/lib/og-images";
+import { jsonLd } from "@/lib/json-ld";
 
 // Public HTML is cached for five minutes. Reading the login session here
 // would mark `/` dynamic and send every visit through origin transfer.
@@ -109,13 +106,13 @@ export default function Home() {
 
           <a
             href="#getting-started"
-            className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 rounded text-gray-300/90 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
+            className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 rounded text-white transition-colors hover:text-white/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
             aria-label="Scroll to Getting Started"
           >
-            <span className="text-xs font-medium sm:text-sm">
+            <span className="text-xs font-medium drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] sm:text-sm">
               See how to get started
             </span>
-            <ChevronDown className="h-6 w-6 animate-bounce" aria-hidden />
+            <ChevronDown className="h-5 w-5 opacity-80 drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]" aria-hidden />
           </a>
 
           <div
@@ -160,57 +157,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section
-          id="broadcast"
-          className="relative pt-4 pb-14 sm:pt-6 sm:pb-16 md:pt-6 md:pb-20"
-        >
-          <div
-            className="pointer-events-none absolute inset-x-0 -top-px z-10 h-8 bg-gradient-to-b from-background to-transparent sm:h-10"
-            aria-hidden
-          />
-          <div className="relative z-20 px-3 mx-auto max-w-7xl sm:px-4 md:px-6 lg:px-8">
-            <div className="mx-auto max-w-4xl">
-              <ScrollReveal>
-                <div className="mb-8 flex flex-col items-center gap-1.5 text-center sm:mb-10">
-                  <HomeSectionHeading className="mb-0 w-full">
-                    Broadcast
-                  </HomeSectionHeading>
-                  <HomeClientExtras />
-                </div>
-              </ScrollReveal>
-              <div className="mt-2 sm:mt-4">
-                <VisibleMount
-                  rootMargin="600px 0px"
-                  fallback={
-                    <div className="overflow-hidden rounded-2xl bg-[hsl(220_16%_8%)] shadow-xl shadow-black/25">
-                      <div className="flex flex-col gap-3 bg-gradient-to-r from-[hsl(220_20%_12%)] to-[hsl(220_16%_10%)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                        <div className="flex min-w-0 items-center gap-3">
-                          <div
-                            className="h-10 w-10 shrink-0 rounded-lg bg-primary/12"
-                            aria-hidden
-                          />
-                          <div className="min-w-0">
-                            <div className="h-4 w-40 rounded bg-white/10" />
-                            <div className="mt-2 h-3 w-24 rounded bg-white/10" />
-                          </div>
-                        </div>
-                        <div className="h-9 w-28 rounded-lg bg-white/10" />
-                      </div>
-                      <div className="relative aspect-video w-full bg-black">
-                        <div
-                          className="absolute inset-0 animate-pulse bg-white/5"
-                          aria-hidden
-                        />
-                      </div>
-                    </div>
-                  }
-                >
-                  <HomeBroadcastVideo />
-                </VisibleMount>
-              </div>
-            </div>
-          </div>
-        </section>
+        <HomeBroadcastSection />
       </div>
 
       <HomeFloatingPlayer />
@@ -218,7 +165,7 @@ export default function Home() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-            __html: JSON.stringify(schemaData),
+            __html: jsonLd(schemaData),
         }}
       />
     </>

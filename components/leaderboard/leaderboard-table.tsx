@@ -6,6 +6,7 @@ import { RacePortrait } from "@/components/leaderboard/race-portrait";
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
 import { SortableColumnHeader } from "@/components/matches/sortable-column-header";
 import { formatElo, formatKd, formatPercent } from "@/lib/leaderboard-stats";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 import { cn } from "@/lib/utils";
 import type {
   LeaderboardPlayer,
@@ -47,6 +48,21 @@ const RACE_COLUMNS: typeof CAREER_COLUMNS = [
   { key: "kd", label: "K/D", shortLabel: "K/D", align: "right" },
 ];
 
+/**
+ * Fixed widths, so the table does not re-balance its columns when a sort puts
+ * different rows on the page. Each fits its header label with the sort arrow;
+ * the Player column takes whatever is left.
+ */
+const COLUMN_WIDTH: Record<LeaderboardSortKey, string> = {
+  rank: "w-[5.75rem]",
+  elo: "w-[4.5rem]",
+  wins: "w-24",
+  winRate: "w-[4.6rem]",
+  kd: "w-[5.8rem]",
+  matches: "w-[6.7rem]",
+  maps: "w-[4.6rem]",
+};
+
 function nameIsHighlighted(name: string, highlightedName?: string | null): boolean {
   return (
     highlightedName != null &&
@@ -73,7 +89,7 @@ export const LeaderboardTable = memo(function LeaderboardTable({
 
   return (
     <div className="hidden overflow-x-auto rounded-xl border border-border/60 md:block">
-      <table className="w-full min-w-[40rem] border-collapse text-sm">
+      <table className="w-full min-w-[40rem] table-fixed border-collapse text-sm">
         <thead className="bg-muted/40 text-muted-foreground">
           <tr>
             {columns.slice(0, 1).map((column) => (
@@ -84,7 +100,7 @@ export const LeaderboardTable = memo(function LeaderboardTable({
                 align={column.align}
                 direction={sort.key === column.key ? sort.direction : undefined}
                 onSort={() => handleSort(column.key)}
-                className="w-16"
+                className={COLUMN_WIDTH[column.key]}
               />
             ))}
             <th
@@ -93,6 +109,14 @@ export const LeaderboardTable = memo(function LeaderboardTable({
             >
               Player
             </th>
+            {raceRows && race ? (
+              <th
+                scope="col"
+                className="w-16 px-2 py-3 text-center text-xs font-medium uppercase tracking-wider"
+              >
+                Race
+              </th>
+            ) : null}
             {columns.slice(1).map((column) => (
               <SortableColumnHeader
                 key={column.key}
@@ -101,7 +125,7 @@ export const LeaderboardTable = memo(function LeaderboardTable({
                 align={column.align}
                 direction={sort.key === column.key ? sort.direction : undefined}
                 onSort={() => handleSort(column.key)}
-                className="w-[4.5rem]"
+                className={COLUMN_WIDTH[column.key]}
               />
             ))}
           </tr>
@@ -120,6 +144,7 @@ export const LeaderboardTable = memo(function LeaderboardTable({
             : players.map((player) => (
                 <tr
                   key={player.id}
+                  data-flip-id={player.id}
                   tabIndex={0}
                   className={cn(
                     "cursor-pointer border-t border-border/50 transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
@@ -144,7 +169,7 @@ export const LeaderboardTable = memo(function LeaderboardTable({
                     />
                   </td>
                   <td className="px-4 py-2.5 text-right font-semibold tabular-nums">
-                    {formatElo(player.elo)}
+                    <AnimatedNumber value={formatElo(player.elo)} initial="none" />
                   </td>
                   <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">
                     {player.wins}–{player.losses}
@@ -179,6 +204,7 @@ const RaceStandingRow = memo(function RaceStandingRow({
 }) {
   return (
     <tr
+      data-flip-id={row.player.id}
       tabIndex={0}
       className={cn(
         "cursor-pointer border-t border-border/50 transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
@@ -200,8 +226,12 @@ const RaceStandingRow = memo(function RaceStandingRow({
           name={row.player.name}
           tier={row.player.tier}
           nameClassName="font-medium"
-          beforeName={<RacePortrait race={race} team={row.team} size={22} />}
         />
+      </td>
+      <td className="px-2 py-2.5">
+        <span className="flex justify-center">
+          <RacePortrait race={race} team={row.team} size={22} />
+        </span>
       </td>
       <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{row.maps}</td>
       <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">

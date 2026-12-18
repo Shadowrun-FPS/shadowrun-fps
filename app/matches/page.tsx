@@ -1,5 +1,7 @@
 import MatchesClient from "./matches-client";
 import { getLeaderboard } from "@/lib/leaderboard";
+import { withoutMatchHistory } from "@/lib/leaderboard-slices";
+import { summarizeMatches } from "@/lib/match-list";
 import { getRankedMatches } from "@/lib/ranked-matches";
 import { safeLog } from "@/lib/security";
 import type { LeaderboardPayload, RankedMatchesPayload } from "@/types";
@@ -31,7 +33,12 @@ export default async function MatchesPage() {
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 px-3 pb-10 pt-4 sm:space-y-6 sm:px-6 sm:pt-8 lg:px-8">
-      <MatchesClient initialData={data} initialLeaderboard={leaderboard} />
+      {/* The list without scoreboards, and players without match history.
+          Both load when someone opens a card or a player sheet. */}
+      <MatchesClient
+        initialData={data ? summarizeMatches(data) : null}
+        initialLeaderboard={leaderboard ? withoutMatchHistory(leaderboard) : null}
+      />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 const path = require('path');
+const { securityHeaders } = require('./lib/security-headers');
 
 // Patch punycode early in Next.js config (runs before modules load)
 if (typeof process !== 'undefined') {
@@ -54,6 +55,14 @@ const nextConfig = {
     // The punycode alias from webpack config is no longer needed in Next.js 16
     turbopack: {
         root: __dirname, // Explicitly set workspace root to silence multiple lockfiles warning
+    },
+    async headers() {
+        return [
+            {
+                source: "/:path*",
+                headers: securityHeaders({ production: process.env.NODE_ENV === "production" }),
+            },
+        ];
     },
     async redirects() {
         const portableCacheBust =

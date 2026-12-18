@@ -63,7 +63,7 @@ export function DocHero() {
     <div className="overflow-hidden relative">
       {/* Hero Image with improved styling */}
       <div
-        className="relative h-72 bg-center bg-no-repeat bg-cover sm:h-80 md:h-96 lg:h-[32rem] xl:h-[36rem]"
+        className="relative h-52 bg-center bg-no-repeat bg-cover min-[400px]:h-60 sm:h-80 md:h-96 lg:h-[32rem] xl:h-[36rem]"
         style={{ backgroundImage: `url('${HERO_BACKGROUND_SRC}')` }}
       >
         {/* Light scrim: keeps the background visible while text stays readable */}

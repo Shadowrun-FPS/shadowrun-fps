@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Link2, Pin } from "lucide-react";
+import { Pin } from "lucide-react";
 
 import { RankedLadderScope } from "@/components/leaderboard/ladder-switch";
 import { PlayerSheet } from "@/components/leaderboard/player-sheet";
@@ -13,7 +13,7 @@ import { RaceMeetings } from "@/components/rivals/race-meetings";
 import { useRivalsPreference } from "@/components/rivals/use-rivals-preference";
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/use-toast";
+import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { ladderRoster } from "@/lib/ranked-ladder";
 import {
   ALL_ROSTER_LABEL,
@@ -37,7 +37,6 @@ export function RivalryDetail({
   initialPlayerId: string | null;
 }) {
   const router = useRouter();
-  const { toast } = useToast();
   const rosterLabels = useMemo(() => postedLeaderboardRosters(data), [data]);
   const { roster, setRoster, ladder } = useRosterSelection(rosterLabels, null, {
     defaultLabel: ALL_ROSTER_LABEL,
@@ -85,16 +84,6 @@ export function RivalryDetail({
     router.replace(rivalryHref(pairKey, playerId, ladder, roster), { scroll: false });
   };
 
-  const copyLink = async () => {
-    const url = `${window.location.origin}${rivalryHref(pairKey, viewerId, ladder, roster)}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      toast({ title: "Link copied" });
-    } catch {
-      toast({ title: "Could not copy the link", variant: "destructive" });
-    }
-  };
-
   return (
     <RankedLadderScope ladder={ladder} roster={roster ?? undefined}>
     <div className="space-y-6">
@@ -107,10 +96,11 @@ export function RivalryDetail({
           All rivals
         </Link>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" onClick={() => void copyLink()}>
-            <Link2 aria-hidden="true" />
-            Copy link
-          </Button>
+          <CopyLinkButton
+            getUrl={() =>
+              `${window.location.origin}${rivalryHref(pairKey, viewerId, ladder, roster)}`
+            }
+          />
           <Button
             type="button"
             size="sm"

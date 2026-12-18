@@ -9,12 +9,13 @@ import {
   useState,
 } from "react";
 import { useSearchParams } from "next/navigation";
-import { RefreshCw, SlidersHorizontal, X } from "lucide-react";
+import { SlidersHorizontal, X } from "lucide-react";
 
 import { RankedLadderScope } from "@/components/leaderboard/ladder-switch";
 import { PlayerNameSearch } from "@/components/leaderboard/player-name-search";
 import { PlayerSheet } from "@/components/leaderboard/player-sheet";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { PaginationControls } from "@/components/ui/pagination-controls";
@@ -40,6 +41,7 @@ import type {
   LeaderboardPlayer,
   MatchFilters,
   RankedMatchSeries,
+  RankedMatchSeriesSummary,
   RankedTeamId,
 } from "@/types";
 
@@ -49,14 +51,21 @@ import { SeriesCard } from "./series-card";
 const RESULTS_PER_PAGE = 8;
 
 interface MatchesBrowserProps {
-  seriesList: RankedMatchSeries[];
+  seriesList: RankedMatchSeriesSummary[];
+  /** Series the browser already holds in full, by id. */
+  fullSeries: ReadonlyMap<string, RankedMatchSeries>;
   updatedAt: string;
+  /** Players and standings. Match history may be left out; see `history`. */
   leaderboard: LeaderboardPayload | null;
+  /** Full payload with match history, once `onNeedHistory` has loaded it. */
+  history: LeaderboardPayload | null;
+  historyFailed: boolean;
+  onNeedHistory: () => void;
   onRefresh: () => void;
   isRefreshing: boolean;
 }
 
-function resultNoun(seriesList: RankedMatchSeries[], count: number): string {
+function resultNoun(seriesList: RankedMatchSeriesSummary[], count: number): string {
   const hasSeries = seriesList.some((series) => series.format === "bo3");
   const hasSingles = seriesList.some((series) => series.format === "bo1");
   if (hasSeries && hasSingles) return count === 1 ? "result" : "results";
@@ -67,8 +76,12 @@ function resultNoun(seriesList: RankedMatchSeries[], count: number): string {
 /** Search, filter, and open ranked matches or best-of-three series. */
 export function MatchesBrowser({
   seriesList,
+  fullSeries,
   updatedAt,
   leaderboard,
+  history,
+  historyFailed,
+  onNeedHistory,
   onRefresh,
   isRefreshing,
 }: MatchesBrowserProps) {
@@ -180,9 +193,11 @@ export function MatchesBrowser({
   );
   const selectPlayer = useCallback(
     (playerId: string) => {
-      if (playersById.has(playerId)) setSelectedPlayerId(playerId);
+      if (!playersById.has(playerId)) return;
+      setSelectedPlayerId(playerId);
+      onNeedHistory();
     },
-    [playersById],
+    [onNeedHistory, playersById],
   );
   const selectedPlayer = selectedPlayerId
     ? (playersById.get(selectedPlayerId) ?? null)
@@ -236,21 +251,7 @@ export function MatchesBrowser({
             players={sheetPlayers}
             maxLength={64}
           />
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onRefresh}
-            disabled={isRefreshing}
-            aria-label="Refresh matches"
-            className="shrink-0 px-3"
-          >
-            <RefreshCw
-              aria-hidden="true"
-              size={12}
-              style={{ width: 12, height: 12 }}
-              className={cn(isRefreshing && "animate-spin motion-reduce:animate-none")}
-            />
-          </Button>
+          <RefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} ariaLabel="Refresh matches" />
           <Button
             type="button"
             variant="outline"
@@ -393,6 +394,7 @@ export function MatchesBrowser({
             <SeriesCard
               key={series.id}
               series={series}
+              fullSeries={fullSeries.get(series.id)}
               priority={index === 0}
               defaultExpanded={seriesMatchesFocus(series, focusId)}
               initialGameId={focusId}
@@ -422,7 +424,9 @@ export function MatchesBrowser({
         player={selectedPlayer}
         players={sheetPlayers}
         matches={board?.matches ?? []}
-        history={leaderboard}
+        history={history ?? leaderboard}
+        historyStatus={history ? "ready" : historyFailed ? "error" : "loading"}
+        onRetryHistory={onNeedHistory}
         open={selectedPlayer !== null}
         showRank={
           selectedPlayer != null && !unlistedPlayerIds.has(selectedPlayer.id)

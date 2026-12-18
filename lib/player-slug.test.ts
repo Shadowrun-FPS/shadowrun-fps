@@ -5,6 +5,7 @@ import {
   directoryFromPlayers,
   lookupPlayer,
   playerStatsPath,
+  rankedPlayerMatch,
   rankedProfileHref,
   resolvePlayerParam,
   slugifyPlayerName,
@@ -99,5 +100,22 @@ describe("player slugs", () => {
     assert.equal(rankedProfileHref(payload, ["Jon"]), null);
     assert.equal(rankedProfileHref(payload, ["Skip"]), null);
     assert.equal(rankedProfileHref(payload, ["Nobody"]), null);
+
+    assert.deepEqual(rankedPlayerMatch(payload, ["guild", "Ada"]), { id: LEFT, ladder: "team" });
+    assert.equal(rankedPlayerMatch(payload, ["Jon"]), null);
+    assert.equal(rankedPlayerMatch(payload, ["Skip"]), null);
+  });
+
+  it("reports the 2v2 ladder for a player who only has 2v2 games", () => {
+    const payload = {
+      schema: "test",
+      updatedAt: "2026-12-06T00:00:00Z",
+      ladders: {
+        team: { players: [{ id: LEFT, name: "Ada", matches: 1 }], unlistedPlayers: [], matches: [] },
+        "2v2": { players: [{ id: RIGHT, name: "Solo", matches: 3 }], unlistedPlayers: [], matches: [] },
+      },
+    } as unknown as LeaderboardPayload;
+
+    assert.deepEqual(rankedPlayerMatch(payload, ["Solo"]), { id: RIGHT, ladder: "2v2" });
   });
 });

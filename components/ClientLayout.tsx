@@ -28,9 +28,12 @@ export function ClientLayout({ children }: ClientLayoutProps) {
         >
           Skip to main content
         </a>
-        {/* Header pinned to the visual viewport on iOS when the URL bar hides */}
+        {/* Header pinned to the visual viewport on iOS when the URL bar hides.
+            Radix menus/dialogs lock page scroll and hide the scrollbar, then pad
+            only in-flow content. Fixed elements ignore that, so offset the right
+            edge by the width Radix reports as removed (0 when nothing is locked). */}
         <div
-          className="fixed top-0 left-0 right-0 z-50 flex flex-col bg-background"
+          className="fixed top-0 left-0 right-[var(--removed-body-scroll-bar-size,0px)] z-50 flex flex-col bg-background"
           style={{
             transform: `translateY(${visualViewportOffsetTop}px)`,
           }}

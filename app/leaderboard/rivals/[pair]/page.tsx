@@ -11,6 +11,7 @@ import { parsePairParam } from "@/lib/rivals/pairs";
 import { ogImages } from "@/lib/og-images";
 import { safeLog } from "@/lib/security";
 import type { LeaderboardPayload } from "@/types";
+import { jsonLd } from "@/lib/json-ld";
 
 export const revalidate = 60;
 
@@ -162,7 +163,7 @@ export default async function RivalryPage({
   return (
     <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 px-3 pb-10 pt-4 sm:space-y-6 sm:px-6 sm:pt-8 lg:px-8">
       {structuredData(`${RIVALS_PATH}/${parsed.key}`, pageName).map((schema) => (
-        <script key={schema["@type"]} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
+        <script key={schema["@type"]} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
       ))}
       <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-muted/50" aria-busy="true" />}>
       <RivalryClient

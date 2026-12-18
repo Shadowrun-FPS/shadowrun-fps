@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { SlidingTabs } from "@/components/ui/sliding-tabs";
 import {
   Select,
   SelectContent,
@@ -15,7 +16,6 @@ import {
   ladderForRoster,
   resolveRosterLabel,
 } from "@/lib/roster-size";
-import { cn } from "@/lib/utils";
 import type { RankedLadderId } from "@/types";
 
 export function useRosterSelection(
@@ -84,32 +84,13 @@ export function RosterSizeSwitch({
           </SelectContent>
         </Select>
       </div>
-      <div
-        className="hidden w-fit max-w-full flex-wrap gap-0.5 rounded-xl border border-border/80 bg-background/80 p-0.5 sm:flex"
-        role="tablist"
+      <SlidingTabs
+        className="hidden sm:flex"
         aria-label="Team size"
-      >
-        {labels.map((label) => {
-          const selected = label === value;
-          return (
-            <button
-              key={label}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => onChange(label)}
-              className={cn(
-                "h-8 rounded-[0.65rem] px-3 text-sm font-medium",
-                selected
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
+        options={labels.map((label) => ({ id: label, label }))}
+        value={value}
+        onChange={onChange}
+      />
     </>
   );
 }

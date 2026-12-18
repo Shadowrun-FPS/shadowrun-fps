@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Link2, RefreshCw, X } from "lucide-react";
+import { X } from "lucide-react";
 
 import { MapBreakdown } from "@/components/compare/map-breakdown";
 import { CompareRaceBreakdown } from "@/components/compare/race-breakdown";
@@ -14,9 +14,12 @@ import { RosterSizeSwitch, useRosterSelection } from "@/components/matches/roste
 import { PlayerNameSearch } from "@/components/leaderboard/player-name-search";
 import { PlayerSheet } from "@/components/leaderboard/player-sheet";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useToast } from "@/components/ui/use-toast";
+import { PlayerFanOut } from "@/components/compare/player-fan-out";
+import { QuickPickPlayers } from "@/components/leaderboard/quick-pick-players";
+import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { LocalDateTime } from "@/components/local-date-time";
 import { MAX_COMPARE_PLAYERS } from "@/lib/compare/config";
 import { compactDisplayName } from "@/lib/compare/names";
@@ -55,7 +58,6 @@ export function CompareBrowser({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { toast } = useToast();
   const rosterLabels = useMemo(() => postedLeaderboardRosters(data), [data]);
   const { roster, setRoster, ladder } = useRosterSelection(rosterLabels);
   const [query, setQuery] = useState(initialQuery);
@@ -138,15 +140,6 @@ export function CompareBrowser({
     [byId, selectedPlayerId],
   );
 
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${compareHref(query, ladder, roster)}`);
-      toast({ title: "Link copied" });
-    } catch {
-      toast({ title: "Could not copy the link", variant: "destructive" });
-    }
-  };
-
   return (
     <RankedLadderScope ladder={ladder} roster={roster ?? undefined}>
     <div className="min-w-0 space-y-6">
@@ -154,19 +147,12 @@ export function CompareBrowser({
         <RosterSizeSwitch labels={rosterLabels} value={roster} onChange={setRoster} />
         <div className="flex flex-col items-end gap-1">
           <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={() => void copyLink()}>
-              <Link2 aria-hidden="true" size={14} style={{ width: 14, height: 14 }} />
-              Copy link
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={onRefresh} disabled={isRefreshing}>
-              <RefreshCw
-                aria-hidden="true"
-                size={12}
-                style={{ width: 12, height: 12 }}
-                className={cn(isRefreshing && "animate-spin motion-reduce:animate-none")}
-              />
-              Refresh
-            </Button>
+            <CopyLinkButton
+              getUrl={() =>
+                `${window.location.origin}${compareHref(query, ladder, roster)}`
+              }
+            />
+            <RefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} label="Refresh" />
           </div>
           <p className="text-xs text-muted-foreground">
             Updated <LocalDateTime iso={data.updatedAt} />
@@ -204,10 +190,36 @@ export function CompareBrowser({
           <p className="text-sm text-muted-foreground">4 players is the limit. Remove one to add someone else.</p>
         ) : null}
         {query.playerIds.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-            Add two to four players to compare recorded performances.
-          </p>
+          <div className="space-y-4 rounded-xl border border-dashed border-border px-4 py-6">
+            <p className="text-center text-sm text-muted-foreground">
+              Add two to four players to compare recorded performances.
+            </p>
+            {players.length >= 2 ? (
+              <div className="flex justify-center">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    addPlayer(players[0].id);
+                    addPlayer(players[1].id);
+                  }}
+                >
+                  Compare the top two
+                </Button>
+              </div>
+            ) : null}
+            <QuickPickPlayers
+              heading="Or start with one"
+              players={players}
+              onPick={addPlayer}
+            />
+          </div>
         ) : (
+          <>
+          <PlayerFanOut
+            players={query.playerIds.flatMap((id) => byId.get(id) ?? [])}
+            onOpen={openPlayer}
+          />
           <ul className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border/60 bg-border/60 md:grid-cols-2">
             {query.playerIds.map((id, index) => {
               const player = byId.get(id);
@@ -245,6 +257,7 @@ export function CompareBrowser({
               );
             })}
           </ul>
+          </>
         )}
         {query.playerIds.length === 1 ? (
           <p className="text-sm text-muted-foreground">Add another player to compare these records.</p>

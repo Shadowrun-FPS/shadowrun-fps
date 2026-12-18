@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { DownloadButton } from "@/components/download-button";
 import { useEffect, useState, useCallback } from "react";
 import {
   Sheet,
@@ -19,7 +20,6 @@ import {
   Menu,
   X,
   Calendar,
-  Download,
   HelpCircle,
   Home,
   Swords,
@@ -30,81 +30,52 @@ import {
 
 
 // Feature flag check
-const ENABLE_DOWNLOAD_PAGE =
+export const ENABLE_DOWNLOAD_PAGE =
   process.env.NEXT_PUBLIC_ENABLE_DOWNLOAD_PAGE === "true";
 
-const DocLinks = [
-  ...(ENABLE_DOWNLOAD_PAGE
-    ? [
-        {
-          title: "Download Launcher",
-          href: "/download",
-          description: "Download the Shadowrun FPS Launcher",
-          icon: (
-            <Download className="mr-3 h-5 w-5 shrink-0 text-foreground" />
-          ),
-        },
-      ]
-    : []),
-  {
-    title: "Events",
-    href: "/events",
-    description: "Community events and announcements",
-    icon: (
-      <Calendar className="mr-3 h-5 w-5 shrink-0 text-foreground" />
-    ),
-  },
-  {
-    title: "Leaderboard",
-    href: "/leaderboard",
-    description: "Live ranked Elo standings",
-    icon: (
-      <Trophy className="mr-3 h-5 w-5 shrink-0 text-foreground" />
-    ),
-  },
-  {
-    title: "Rivals",
-    href: "/leaderboard/rivals",
-    description: "Opponents you keep facing",
-    icon: (
-      <Flame className="mr-3 h-5 w-5 shrink-0 text-foreground" />
-    ),
-  },
-  {
-    title: "Compare",
-    href: "/leaderboard/compare",
-    description: "Side-by-side records for two to four players",
-    icon: (
-      <GitCompare className="mr-3 h-5 w-5 shrink-0 text-foreground" />
-    ),
-  },
-  {
-    title: "Matches",
-    href: "/matches",
-    description: "Ranked match scoreboards",
-    icon: (
-      <Swords className="mr-3 h-5 w-5 shrink-0 text-foreground" />
-    ),
-  },
-  {
-    title: "Troubleshoot",
-    href: "/troubleshoot",
-    description: "Solutions for common issues and problems",
-    icon: (
-      <HelpCircle className="mr-3 h-5 w-5 shrink-0 text-foreground" />
-    ),
-  },
+interface NavLink {
+  title: string;
+  href: string;
+  Icon: React.ComponentType<{ className?: string }>;
+  /** Extra path prefixes that should light this link up. */
+  alsoActiveFor?: readonly string[];
+  /** When true, only the exact path (or alsoActiveFor prefixes) is active. */
+  exact?: boolean;
+  /**
+   * False for the pages with very large payloads: Next would otherwise download
+   * each one in the background on every page view, just because it is in the menu.
+   */
+  prefetch?: false;
+}
+
+/**
+ * Single source of truth for desktop and mobile nav. Order follows how people
+ * use the site: ranked stats first, then community and support. Download is
+ * a separate call-to-action, not a link in this list.
+ */
+const NAV_LINKS: readonly NavLink[] = [
+  { title: "Leaderboard", href: "/leaderboard", Icon: Trophy, exact: true, alsoActiveFor: ["/players"], prefetch: false },
+  { title: "Matches", href: "/matches", Icon: Swords, exact: true, prefetch: false },
+  { title: "Rivals", href: "/leaderboard/rivals", Icon: Flame },
+  { title: "Compare", href: "/leaderboard/compare", Icon: GitCompare },
+  { title: "Events", href: "/events", Icon: Calendar, exact: true },
+  { title: "Troubleshoot", href: "/troubleshoot", Icon: HelpCircle, exact: true },
 ];
 
+function isLinkActive(pathname: string, link: NavLink): boolean {
+  if (link.alsoActiveFor?.some((prefix) => pathname.startsWith(prefix))) return true;
+  return link.exact ? pathname === link.href : pathname.startsWith(link.href);
+}
 
 /** Desktop-only: nav link row (shared chrome — exported for consistency) */
 export const desktopNavRailClass = "flex flex-wrap items-center gap-1";
 
 export const desktopNavControlClass =
-  "relative inline-flex h-9 shrink-0 items-center justify-center rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors duration-200 ease-out motion-reduce:transition-none hover:bg-background/85 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "relative inline-flex h-9 shrink-0 items-center justify-center rounded-md px-3.5 text-sm font-medium text-muted-foreground transition-colors duration-200 ease-out motion-reduce:transition-none hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
+/** Underline under the current page's link. */
 export const desktopNavRouteActiveClass =
-  "bg-background/95 text-foreground shadow-sm ring-1 ring-primary/20 dark:bg-background/45 dark:ring-primary/30";
+  "text-foreground after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary 2xl:after:inset-x-3.5";
 
 const desktopNavTriggerOpenClass =
   "data-[state=open]:bg-background/95 data-[state=open]:text-foreground data-[state=open]:shadow-sm data-[state=open]:ring-1 data-[state=open]:ring-primary/20 dark:data-[state=open]:bg-background/45 dark:data-[state=open]:ring-primary/30";
@@ -125,98 +96,45 @@ export function Navbar() {
   const pathname = usePathname();
 
   return (
-    <nav className="flex items-center">
-      {/* Desktop Navigation only - mobile menu is rendered by Header (MobileNavMenu) */}
-      <div className="hidden xl:flex xl:items-center xl:justify-center">
-        <div className={desktopNavRailClass}>
-          {ENABLE_DOWNLOAD_PAGE && (
-            <Link
-              href="/download"
-              className={cn(
-                desktopNavControlClass,
-                pathname === "/download" && desktopNavRouteActiveClass
-              )}
-              aria-current={pathname === "/download" ? "page" : undefined}
-            >
-              <Download className="mr-2 h-4 w-4 shrink-0 opacity-90" />
-              Download
-            </Link>
-          )}
-
-          <Link
-            href="/events"
-            className={cn(
-              desktopNavControlClass,
-              pathname === "/events" && desktopNavRouteActiveClass
-            )}
-            aria-current={pathname === "/events" ? "page" : undefined}
-          >
-            <Calendar className="mr-2 h-4 w-4 shrink-0 opacity-90" />
-            Events
-          </Link>
-
-          <Link
-            href="/leaderboard"
-            className={cn(
-              desktopNavControlClass,
-              pathname === "/leaderboard" && desktopNavRouteActiveClass
-            )}
-            aria-current={pathname === "/leaderboard" ? "page" : undefined}
-          >
-            <Trophy className="mr-2 h-4 w-4 shrink-0 opacity-90" />
-            Leaderboard
-          </Link>
-
-          <Link
-            href="/leaderboard/rivals"
-            className={cn(
-              desktopNavControlClass,
-              pathname.startsWith("/leaderboard/rivals") && desktopNavRouteActiveClass
-            )}
-            aria-current={pathname.startsWith("/leaderboard/rivals") ? "page" : undefined}
-          >
-            <Flame className="mr-2 h-4 w-4 shrink-0 opacity-90" />
-            Rivals
-          </Link>
-
-          <Link
-            href="/leaderboard/compare"
-            className={cn(
-              desktopNavControlClass,
-              pathname.startsWith("/leaderboard/compare") && desktopNavRouteActiveClass
-            )}
-            aria-current={pathname.startsWith("/leaderboard/compare") ? "page" : undefined}
-          >
-            <GitCompare className="mr-2 h-4 w-4 shrink-0 opacity-90" />
-            Compare
-          </Link>
-
-          <Link
-            href="/matches"
-            className={cn(
-              desktopNavControlClass,
-              pathname === "/matches" && desktopNavRouteActiveClass
-            )}
-            aria-current={pathname === "/matches" ? "page" : undefined}
-          >
-            <Swords className="mr-2 h-4 w-4 shrink-0 opacity-90" />
-            Matches
-          </Link>
-
-          <Link
-            href="/troubleshoot"
-            className={cn(
-              desktopNavControlClass,
-              pathname === "/troubleshoot" && desktopNavRouteActiveClass
-            )}
-            aria-current={pathname === "/troubleshoot" ? "page" : undefined}
-          >
-            <HelpCircle className="mr-2 h-4 w-4 shrink-0 opacity-90" />
-            Troubleshoot
-          </Link>
+    <nav aria-label="Main" className="flex items-center">
+      {/* Shown from lg up: text-only until 2xl, then with icons. Mobile menu is MobileNavMenu. */}
+      <div className="hidden lg:flex lg:items-center">
+        <div className="flex items-center gap-0.5 2xl:gap-1">
+          {NAV_LINKS.map((link) => {
+            const active = isLinkActive(pathname, link);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                prefetch={link.prefetch}
+                className={cn(
+                  desktopNavControlClass,
+                  "px-2.5 2xl:px-3.5",
+                  active && desktopNavRouteActiveClass
+                )}
+                aria-current={active ? "page" : undefined}
+              >
+                <link.Icon className="mr-2 hidden h-4 w-4 shrink-0 opacity-90 2xl:block" />
+                {link.title}
+              </Link>
+            );
+          })}
         </div>
       </div>
     </nav>
+  );
+}
+
+/** Primary call-to-action: a filled button instead of a nav link. */
+export function DownloadCta({ className }: { className?: string }) {
+  const pathname = usePathname();
+  if (!ENABLE_DOWNLOAD_PAGE) return null;
+  return (
+    <DownloadButton
+      size="sm"
+      className={className}
+      ariaCurrent={pathname === "/download" ? "page" : undefined}
+    />
   );
 }
 
@@ -242,17 +160,13 @@ function MobileNav({ onNavigate }: { onNavigate: () => void }) {
         <span>Home</span>
       </Link>
 
-      {DocLinks.map((link) => {
-        const isActive =
-          link.href === "/leaderboard/rivals"
-            ? pathname.startsWith("/leaderboard/rivals")
-            : link.href === "/leaderboard/compare"
-              ? pathname.startsWith("/leaderboard/compare")
-              : pathname === link.href;
+      {NAV_LINKS.map((link) => {
+        const isActive = isLinkActive(pathname, link);
         return (
           <Link
-            key={link.title}
+            key={link.href}
             href={link.href}
+            prefetch={link.prefetch}
             className={cn(
               "relative mx-2 flex min-h-[44px] items-center rounded-xl px-4 py-3 text-base transition-colors duration-200 ease-out motion-reduce:transition-none touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-6",
               isActive ? mobileSheetNavActiveClass : mobileSheetNavIdleClass
@@ -260,7 +174,7 @@ function MobileNav({ onNavigate }: { onNavigate: () => void }) {
             onClick={handleLinkClick}
             aria-current={isActive ? "page" : undefined}
           >
-            <span className="shrink-0">{link.icon}</span>
+            <link.Icon className="mr-3 h-5 w-5 shrink-0 text-foreground" />
             <span>{link.title}</span>
           </Link>
         );
@@ -322,6 +236,15 @@ export function MobileNavMenu() {
         <div className="overflow-y-auto flex-1">
           <MobileNav onNavigate={() => setMobileNavOpen(false)} />
         </div>
+        {ENABLE_DOWNLOAD_PAGE ? (
+          <div className="border-t border-border/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <DownloadButton
+              label="Download launcher"
+              className="w-full"
+              onClick={() => setMobileNavOpen(false)}
+            />
+          </div>
+        ) : null}
       </SheetContent>
     </Sheet>
   );

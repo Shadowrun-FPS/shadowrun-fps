@@ -203,6 +203,7 @@ function SeriesDetail({
             return (
               <li key={encounter.matchId}>
                 <Link
+                  prefetch={false}
                   href={`/matches?match=${encounter.matchId}`}
                   className="flex flex-col gap-1 rounded-lg border border-border/60 px-3 py-2 text-sm hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between"
                 >
@@ -228,7 +229,7 @@ function SeriesDetail({
           <ul className="space-y-2">
             {events.map((event) => (
               <li key={event.id} className="text-sm">
-                <Link href={`/matches?match=${event.matchId}`} className="hover:underline">
+                <Link prefetch={false} href={`/matches?match=${event.matchId}`} className="hover:underline">
                   {storyText(event, viewerId, series, nameFor)}
                 </Link>
                 <span className="mt-0.5 block text-xs text-muted-foreground">

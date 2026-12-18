@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium ring-offset-background transition-[color,background-color,border-color,box-shadow,opacity] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/90 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium ring-offset-background transition-[color,background-color,border-color,box-shadow,opacity,transform,filter] duration-200 ease-out active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/90 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -19,7 +19,11 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground hover:bg-secondary/70 active:bg-secondary/60",
         ghost:
           "hover:bg-accent/70 hover:text-accent-foreground active:bg-accent/50",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: "text-primary underline-offset-4 hover:underline active:scale-100",
+        // The one Download look: brightens and lifts a pixel, and the icon nudges down.
+        // "Buy on Xbox" borrows it too, so the pair on the home page behaves alike.
+        download:
+          "bg-primary text-primary-foreground shadow-sm shadow-black/10 hover:-translate-y-px hover:brightness-110 active:translate-y-0 active:brightness-100 motion-reduce:hover:translate-y-0 dark:shadow-black/25 [&_svg]:transition-transform [&_svg]:duration-200 [&:hover_svg]:translate-y-0.5 motion-reduce:[&_svg]:transition-none motion-reduce:[&:hover_svg]:translate-y-0",
       },
       size: {
         default: "h-10 px-4 py-2",

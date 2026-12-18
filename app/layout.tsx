@@ -7,6 +7,7 @@ import { ClientLayout } from "@/components/ClientLayout";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { OnlineStatus } from "@/components/online-status";
 import { ogImages } from "@/lib/og-images";
+import { jsonLd } from "@/lib/json-ld";
 
 const inter = Inter({ subsets: ["latin"] });
 const cinzel = Cinzel({
@@ -148,7 +149,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             // One @context with an @graph: some JSON-LD readers can't handle a
             // top-level array of separate contexts.
-            __html: JSON.stringify({
+            __html: jsonLd({
               "@context": "https://schema.org",
               "@graph": [
                 {

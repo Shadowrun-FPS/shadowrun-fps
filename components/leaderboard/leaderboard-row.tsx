@@ -5,7 +5,9 @@ import { memo } from "react";
 import { RacePortrait } from "@/components/leaderboard/race-portrait";
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
 import { formatElo, formatKd, formatPercent } from "@/lib/leaderboard-stats";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 import { cn } from "@/lib/utils";
+import type { MainRace } from "@/lib/player-race";
 import type { LeaderboardPlayer, RaceLeaderboardRow, RankedRace } from "@/types";
 
 interface LeaderboardRowProps {
@@ -14,6 +16,8 @@ interface LeaderboardRowProps {
   onSelect: (playerId: string) => void;
   raceRow?: RaceLeaderboardRow;
   race?: RankedRace;
+  /** Most-played race for the small icon on the second line (unfiltered view). */
+  mainRace?: MainRace | null;
 }
 
 export const LeaderboardRow = memo(function LeaderboardRow({
@@ -22,10 +26,14 @@ export const LeaderboardRow = memo(function LeaderboardRow({
   onSelect,
   raceRow,
   race,
+  mainRace,
 }: LeaderboardRowProps) {
+  const shownRace =
+    raceRow && race ? { race, team: raceRow.team } : (mainRace ?? null);
   return (
     <button
       type="button"
+      data-flip-id={player.id}
       onClick={() => onSelect(player.id)}
       className={cn(
         "flex w-full min-h-11 items-center gap-3 rounded-xl border border-border/60 bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden",
@@ -40,14 +48,20 @@ export const LeaderboardRow = memo(function LeaderboardRow({
           name={player.name}
           tier={player.tier}
           nameClassName="font-medium"
-          beforeName={
-            raceRow && race ? <RacePortrait race={race} team={raceRow.team} size={22} /> : null
-          }
+          avatarUrl={player.avatarUrl}
         />
-        <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
-          {raceRow
-            ? `${raceRow.maps} maps · ${raceRow.wins}–${raceRow.losses} W/L`
-            : `${player.wins}–${player.losses} W/L`}
+        <span className="mt-0.5 flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+          {shownRace ? (
+            <RacePortrait race={shownRace.race} team={shownRace.team} size={16} alt="" />
+          ) : null}
+          {raceRow ? (
+            <span className="flex gap-3">
+              <span>{raceRow.maps} maps</span>
+              <span>{raceRow.wins}–{raceRow.losses} W/L</span>
+            </span>
+          ) : (
+            `${player.wins}–${player.losses} W/L`
+          )}
         </span>
       </span>
       <span className="shrink-0 text-right">
@@ -63,10 +77,11 @@ export const LeaderboardRow = memo(function LeaderboardRow({
         ) : (
           <>
             <span className="block text-sm font-semibold tabular-nums">
-              {formatElo(player.elo)} Elo
+              <AnimatedNumber value={formatElo(player.elo)} initial="none" /> Elo
             </span>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {formatPercent(player.winRate)} WR · {formatKd(player.kd)} K/D
+            <span className="flex justify-end gap-3 text-xs tabular-nums text-muted-foreground">
+              <span>{formatPercent(player.winRate)} WR</span>
+              <span>{formatKd(player.kd)} K/D</span>
             </span>
           </>
         )}

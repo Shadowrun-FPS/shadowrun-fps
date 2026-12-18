@@ -16,12 +16,17 @@ const FeaturedBroadcastEditor = dynamic(
  * cannot cache it. Signed-in visitors load the editor here; it checks
  * content permission itself and renders nothing for everyone else.
  */
-export function HomeClientExtras() {
+export function HomeClientExtras({
+  hiddenFromVisitors = false,
+}: {
+  /** The broadcast is off, so the editor shows a note instead of a bare button. */
+  hiddenFromVisitors?: boolean;
+}) {
   const { status } = useSession();
 
   if (status !== "authenticated") {
     return null;
   }
 
-  return <FeaturedBroadcastEditor />;
+  return <FeaturedBroadcastEditor hiddenFromVisitors={hiddenFromVisitors} />;
 }

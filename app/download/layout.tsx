@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { DocHero } from "@/components/doc-hero";
 import { ogImages } from "@/lib/og-images";
 import { LAUNCHER_INSTALLER_SCHEMA_URL } from "@/lib/download-urls";
+import { jsonLd } from "@/lib/json-ld";
 
 export const metadata: Metadata = {
   title: {
@@ -42,7 +43,7 @@ export default function DownloadLayout({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: jsonLd({
             "@context": "https://schema.org",
             "@type": "SoftwareApplication",
             name: "Shadowrun FPS Launcher",

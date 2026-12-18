@@ -1,4 +1,4 @@
-import type { MatchFilters, RankedMatchSeries } from "@/types";
+import type { MatchFilters, RankedMatchSeriesSummary } from "@/types";
 
 const MATCH_TIME_ZONE = "America/Los_Angeles";
 
@@ -23,9 +23,9 @@ export function pacificMatchDate(isoTimestamp: string): string {
 }
 
 export function filterMatchSeries(
-  seriesList: RankedMatchSeries[],
+  seriesList: RankedMatchSeriesSummary[],
   filters: MatchFilters = DEFAULT_MATCH_FILTERS,
-): RankedMatchSeries[] {
+): RankedMatchSeriesSummary[] {
   const normalizedQuery = filters.query.trim().toLowerCase();
 
   return seriesList.filter((series) => {
@@ -42,11 +42,7 @@ export function filterMatchSeries(
     }
     if (
       normalizedQuery &&
-      !series.games.some((game) =>
-        game.players.some((player) =>
-          player.name.toLowerCase().includes(normalizedQuery),
-        ),
-      )
+      !series.playerNames.some((name) => name.toLowerCase().includes(normalizedQuery))
     ) {
       return false;
     }
@@ -55,7 +51,7 @@ export function filterMatchSeries(
 }
 
 export function seriesMatchesFocus(
-  series: RankedMatchSeries,
+  series: RankedMatchSeriesSummary,
   focusId: string | null,
 ): boolean {
   if (!focusId) return false;

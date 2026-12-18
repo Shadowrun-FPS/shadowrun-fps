@@ -1,15 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useId, useMemo, useState } from "react";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 
 import { useLadderId, useRosterLabel } from "@/components/leaderboard/ladder-switch";
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
 import { Badge } from "@/components/ui/badge";
+import { ResultPips } from "@/components/rivals/result-pips";
 import { Button } from "@/components/ui/button";
+import { Collapse } from "@/components/ui/collapse";
 import { Input } from "@/components/ui/input";
 import { formatMatchDateTime } from "@/lib/match-date";
 import { rivalryHref } from "@/lib/rivals/links";
+import { RECENT_WINDOW_DAYS } from "@/lib/rivals/config";
 import { formatSeriesScore, playerName, possessiveName } from "@/lib/rivals/pairs";
 import { tableBadge } from "@/lib/rivals/rank";
 import { cn } from "@/lib/utils";
@@ -97,6 +101,8 @@ export function OpponentList({
   const [direction, setDirection] = useState<"asc" | "desc">("desc");
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const toggleKey = (key: string) => setOpenKey((current) => (current === key ? null : key));
 
   const sorted = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -181,12 +187,14 @@ export function OpponentList({
       {sorted.length > 0 ? (
       <ul className="space-y-2 md:hidden">
         {visible.map((summary) => (
-          <li key={summary.pairKey} className="rounded-xl border border-border/60 bg-card p-3">
-            <OpponentBody
+          <li key={summary.pairKey} className="rounded-xl border border-border/60 bg-card">
+            <OpponentCard
               index={index}
               viewerId={viewerId}
               summary={summary}
               featured={featured}
+              open={openKey === summary.pairKey}
+              onToggle={() => toggleKey(summary.pairKey)}
             />
           </li>
         ))}
@@ -210,37 +218,17 @@ export function OpponentList({
             </tr>
           </thead>
           <tbody>
-            {visible.map((summary) => {
-              const opponent = index.players.get(summary.opponentId);
-              return (
-                <tr key={summary.pairKey} className="border-b border-border/40">
-                  <td className="px-2 py-3">
-                    <PlayerIdentity name={opponent?.name ?? "Unknown"} tier={opponent?.tier} />
-                  </td>
-                  <td className="px-2 py-3 tabular-nums">{summary.lifetime.meetings}</td>
-                  <td className="px-2 py-3 tabular-nums">
-                    {formatSeriesScore(summary.lifetime.wins, summary.lifetime.losses)}
-                  </td>
-                  <td className="px-2 py-3 tabular-nums">{streakLabel(summary.streak)}</td>
-                  <td className="px-2 py-3">
-                    {summary.lifetime.lastFinishedAt
-                      ? formatMatchDateTime(summary.lifetime.lastFinishedAt)
-                      : "—"}
-                  </td>
-                  <td className="px-2 py-3">
-                    <OpponentBadge summary={summary} featured={featured} />
-                  </td>
-                  <td className="px-2 py-3 text-right">
-                    <Link
-                      href={rivalryHref(summary.pairKey, viewerId, ladder, rosterLabel)}
-                      className={cn("font-medium text-primary underline-offset-4 hover:underline")}
-                    >
-                      Details
-                    </Link>
-                  </td>
-                </tr>
-              );
-            })}
+            {visible.map((summary) => (
+              <OpponentRow
+                key={summary.pairKey}
+                index={index}
+                viewerId={viewerId}
+                summary={summary}
+                featured={featured}
+                open={openKey === summary.pairKey}
+                onToggle={() => toggleKey(summary.pairKey)}
+              />
+            ))}
           </tbody>
         </table>
       </div>
@@ -260,7 +248,20 @@ export function OpponentList({
   );
 }
 
-function OpponentBody({
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <ChevronDown
+      className={cn(
+        "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300 motion-reduce:transition-none",
+        open && "rotate-180",
+      )}
+      aria-hidden="true"
+    />
+  );
+}
+
+/** What sits behind the toggle: recent form, the 30-day record and the way in to the full series. */
+function OpponentDetails({
   index,
   viewerId,
   summary,
@@ -273,32 +274,154 @@ function OpponentBody({
 }) {
   const ladder = useLadderId();
   const rosterLabel = useRosterLabel();
+  return (
+    <div className="space-y-3 border-t border-border/60 px-3 py-3 text-sm">
+      <div>
+        <p className="mb-1.5 text-xs uppercase tracking-wider text-muted-foreground">
+          {summary.lifetime.lastFive.length > 1
+            ? `Last ${summary.lifetime.lastFive.length} meetings`
+            : "Last meeting"}
+        </p>
+        <ResultPips results={summary.lifetime.lastFive} />
+      </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <div>
+          <dt className="text-xs text-muted-foreground">Last {RECENT_WINDOW_DAYS} days</dt>
+          <dd className="tabular-nums">
+            {summary.recent.meetings === 0
+              ? "No meetings"
+              : `${summary.recent.meetings} ${summary.recent.meetings === 1 ? "meeting" : "meetings"}, ${formatSeriesScore(summary.recent.wins, summary.recent.losses)}`}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Latest</dt>
+          <dd>
+            {summary.lifetime.lastFinishedAt
+              ? formatMatchDateTime(summary.lifetime.lastFinishedAt)
+              : "No dated meeting"}
+          </dd>
+        </div>
+      </dl>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <OpponentBadge summary={summary} featured={featured} />
+        <Button asChild size="sm" variant="outline">
+          <Link prefetch={false} href={rivalryHref(summary.pairKey, viewerId, ladder, rosterLabel)}>Full series</Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function OpponentCard({
+  index,
+  viewerId,
+  summary,
+  featured,
+  open,
+  onToggle,
+}: {
+  index: RivalIndex;
+  viewerId: string;
+  summary: OpponentSummary;
+  featured: FeaturedSet;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const detailsId = useId();
   const opponent = index.players.get(summary.opponentId);
   return (
-    <div className="space-y-2">
-      <div className="flex items-start justify-between gap-2">
-        <PlayerIdentity name={opponent?.name ?? "Unknown"} tier={opponent?.tier} />
+    <>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={detailsId}
+        className="flex w-full items-center gap-3 rounded-xl p-3 text-left"
+      >
+        <div className="min-w-0 flex-1 space-y-1">
+          <PlayerIdentity name={opponent?.name ?? "Unknown"} tier={opponent?.tier} />
+          <p className="text-sm text-muted-foreground">
+            {summary.lifetime.meetings} {summary.lifetime.meetings === 1 ? "meeting" : "meetings"} ·
+            Streak {streakLabel(summary.streak)}
+          </p>
+        </div>
         <p className="text-lg font-semibold tabular-nums">
           {formatSeriesScore(summary.lifetime.wins, summary.lifetime.losses)}
         </p>
-      </div>
-      <p className="text-sm text-muted-foreground">
-        {summary.lifetime.meetings} recorded meetings · Streak {streakLabel(summary.streak)}
-      </p>
-      <p className="text-sm text-muted-foreground">
-        {summary.lifetime.lastFinishedAt
-          ? `Latest ${formatMatchDateTime(summary.lifetime.lastFinishedAt)}`
-          : "No dated meeting"}
-      </p>
-      <div className="flex items-center justify-between gap-2">
-        <OpponentBadge summary={summary} featured={featured} />
-        <Link
-          href={rivalryHref(summary.pairKey, viewerId, ladder, rosterLabel)}
-          className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-        >
-          Details
-        </Link>
-      </div>
-    </div>
+        <Chevron open={open} />
+      </button>
+      <Collapse open={open} id={detailsId}>
+        <OpponentDetails index={index} viewerId={viewerId} summary={summary} featured={featured} />
+      </Collapse>
+    </>
+  );
+}
+
+function OpponentRow({
+  index,
+  viewerId,
+  summary,
+  featured,
+  open,
+  onToggle,
+}: {
+  index: RivalIndex;
+  viewerId: string;
+  summary: OpponentSummary;
+  featured: FeaturedSet;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const ladder = useLadderId();
+  const rosterLabel = useRosterLabel();
+  const detailsId = useId();
+  const opponent = index.players.get(summary.opponentId);
+  return (
+    <Fragment>
+      <tr className={cn("border-border/40", !open && "border-b")}>
+        <td className="px-2 py-3">
+          <PlayerIdentity name={opponent?.name ?? "Unknown"} tier={opponent?.tier} />
+        </td>
+        <td className="px-2 py-3 tabular-nums">{summary.lifetime.meetings}</td>
+        <td className="px-2 py-3 tabular-nums">
+          {formatSeriesScore(summary.lifetime.wins, summary.lifetime.losses)}
+        </td>
+        <td className="px-2 py-3 tabular-nums">{streakLabel(summary.streak)}</td>
+        <td className="px-2 py-3">
+          {summary.lifetime.lastFinishedAt ? formatMatchDateTime(summary.lifetime.lastFinishedAt) : "—"}
+        </td>
+        <td className="px-2 py-3">
+          <OpponentBadge summary={summary} featured={featured} />
+        </td>
+        <td className="px-2 py-3">
+          <div className="flex items-center justify-end gap-3">
+            <Link
+              prefetch={false}
+              href={rivalryHref(summary.pairKey, viewerId, ladder, rosterLabel)}
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Details
+            </Link>
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-expanded={open}
+              aria-controls={detailsId}
+              aria-label={`${open ? "Hide" : "Show"} recent meetings with ${opponent?.name ?? "this opponent"}`}
+              className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-muted/60"
+            >
+              <Chevron open={open} />
+            </button>
+          </div>
+        </td>
+      </tr>
+      <tr className={cn("border-border/40", open && "border-b")}>
+        <td colSpan={7} className="p-0">
+          <Collapse open={open} id={detailsId}>
+            <OpponentDetails index={index} viewerId={viewerId} summary={summary} featured={featured} />
+          </Collapse>
+        </td>
+      </tr>
+    </Fragment>
   );
 }

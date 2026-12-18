@@ -10,6 +10,7 @@ import { ladderForRoster } from "@/lib/roster-size";
 import { ogImages } from "@/lib/og-images";
 import { safeLog } from "@/lib/security";
 import type { LeaderboardPayload } from "@/types";
+import { jsonLd } from "@/lib/json-ld";
 
 export const revalidate = 60;
 
@@ -169,7 +170,7 @@ export default async function ComparePage({
   return (
     <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 px-3 pb-10 pt-4 sm:space-y-6 sm:px-6 sm:pt-8 lg:px-8">
       {structuredData().map((schema) => (
-        <script key={schema["@type"]} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
+        <script key={schema["@type"]} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
       ))}
       <Suspense
         fallback={

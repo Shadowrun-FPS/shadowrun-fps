@@ -401,8 +401,8 @@ export default function PlayerTrackerBanner({
             <span className="text-xs text-gray-400 truncate sm:text-sm">
               {isApiOnline ? "Online" : showError ? "Error" : "Loading"}
             </span>
-            {showNotification && hasPlayers && (
-              <div className="absolute -top-1 -right-1 w-2 h-2 rounded-full animate-ping bg-primary" />
+            {isApiOnline && showNotification && hasPlayers && (
+              <div className="absolute -top-1 -right-1 w-2 h-2 rounded-full animate-ping bg-primary motion-reduce:animate-none" />
             )}
             {showError && (
               <AlertCircle

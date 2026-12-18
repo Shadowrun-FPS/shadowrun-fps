@@ -26,6 +26,8 @@ export const SeriesGameTabs = memo(function SeriesGameTabs({
     series.games.findIndex((game) => game.id === initialGameId),
   );
   const [activeGameIndex, setActiveGameIndex] = useState(initialIndex);
+  // null until the user switches games, so the first render does not animate.
+  const [direction, setDirection] = useState<"next" | "prev" | null>(null);
   const activeGame = series.games[activeGameIndex] ?? series.games[0];
 
   if (!activeGame) return null;
@@ -55,7 +57,11 @@ export const SeriesGameTabs = memo(function SeriesGameTabs({
               type="button"
               role="tab"
               aria-selected={isActive}
-              onClick={() => setActiveGameIndex(gameIndex)}
+              onClick={() => {
+                if (gameIndex === activeGameIndex) return;
+                setDirection(gameIndex > activeGameIndex ? "next" : "prev");
+                setActiveGameIndex(gameIndex);
+              }}
               className={cn(
                 "min-h-[2.5rem] flex-1 rounded-md border px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none",
                 isActive
@@ -71,12 +77,21 @@ export const SeriesGameTabs = memo(function SeriesGameTabs({
           );
         })}
       </div>
-      <Scoreboard
+      <div
         key={activeGame.id}
-        game={activeGame}
-        onSelectPlayer={onSelectPlayer}
-        selectablePlayerIds={selectablePlayerIds}
-      />
+        className={cn(
+          direction &&
+            "animate-in fade-in duration-300 motion-reduce:animate-none",
+          direction === "next" && "slide-in-from-right-6",
+          direction === "prev" && "slide-in-from-left-6",
+        )}
+      >
+        <Scoreboard
+          game={activeGame}
+          onSelectPlayer={onSelectPlayer}
+          selectablePlayerIds={selectablePlayerIds}
+        />
+      </div>
     </div>
   );
 });
