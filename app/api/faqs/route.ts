@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 import { canManageContentLive } from "@/lib/content-auth";
 import { safeLog, sanitizeString } from "@/lib/security";
-import { withApiSecurity, validateBody } from "@/lib/api-wrapper";
-import { revalidatePath } from "next/cache";
+import { withApiSecurity } from "@/lib/api-wrapper";
+import { readFaqFields } from "@/lib/faq-input";
+import { FAQ_NOT_IN_TRASH } from "@/lib/faqs";
+import { changeRecord } from "@/lib/posts";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 
 async function getFaqsHandler(req: NextRequest) {
   try {
@@ -13,10 +17,11 @@ async function getFaqsHandler(req: NextRequest) {
     const categoryParam = req.nextUrl.searchParams.get("category");
     const category = categoryParam ? sanitizeString(categoryParam, 50) : null;
 
-    const query = category ? { category } : {};
+    const query = { ...(category ? { category } : {}), ...FAQ_NOT_IN_TRASH };
     const faqs = await db
       .collection("FAQs")
-      .find(query)
+      // Editors' names stay out of the public list.
+      .find(query, { projection: { lastChange: 0 } })
       .sort({ order: 1, createdAt: -1 })
       .toArray();
 
@@ -45,31 +50,16 @@ export const GET = withApiSecurity(getFaqsHandler, {
 });
 
 async function postFaqsHandler(req: NextRequest) {
-  const body = await req.json();
-  const validation = validateBody(body, {
-    title: { type: "string", required: true, maxLength: 200 },
-    content: { type: "string", required: false, maxLength: 5000 },
-    list: { type: "array", required: false },
-    href: { type: "string", required: false, maxLength: 500 },
-    link: { type: "string", required: false, maxLength: 500 },
-    category: { type: "string", required: false, maxLength: 50 },
-  });
-
-  if (!validation.valid) {
-    return NextResponse.json(
-      { error: validation.errors?.join(", ") || "Invalid input" },
-      { status: 400 }
-    );
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { title, content, list, href, link, category } = validation.data! as {
-    title: string;
-    content?: string;
-    list?: any[];
-    href?: string;
-    link?: string;
-    category?: string;
-  };
+  const input = readFaqFields(await req.json().catch(() => null), { isNew: true });
+  if ("error" in input) {
+    return NextResponse.json({ error: input.error }, { status: 400 });
+  }
+  const { title, content, list, href, link, category, version, numbered } = input.fields;
 
   const client = await clientPromise;
   const db = client.db("ShadowrunWeb");
@@ -85,21 +75,21 @@ async function postFaqsHandler(req: NextRequest) {
   const newOrder = highestOrder.length > 0 ? (highestOrder[0].order || 0) + 1 : 0;
 
   const faq = {
-    title: sanitizeString(title, 200),
-    content: content ? sanitizeString(content, 5000) : "",
-    list: list || [],
-    href: href ? sanitizeString(href, 500) : "",
-    link: link ? sanitizeString(link, 500) : "",
-    category: category ? sanitizeString(category, 50) : "errors",
+    title,
+    content: content ?? "",
+    list: list ?? [],
+    href: href ?? "",
+    link: link ?? "",
+    category: category || "errors",
+    ...(version ? { version } : {}),
+    numbered: numbered ?? false,
+    lastChange: changeRecord("edited", session.user),
     order: newOrder,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
 
   const result = await db.collection("FAQs").insertOne(faq);
-
-  revalidatePath("/faqs");
-  revalidatePath("/admin/faqs");
 
   return NextResponse.json({
     success: true,
@@ -111,6 +101,6 @@ export const POST = withApiSecurity(postFaqsHandler, {
   rateLimiter: "admin",
   requireAuth: true,
   authorize: canManageContentLive,
-  revalidatePaths: ["/faqs", "/admin/faqs"],
+  revalidatePaths: ["/troubleshoot"],
 });
 

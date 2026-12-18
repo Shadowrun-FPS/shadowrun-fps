@@ -337,7 +337,7 @@ export const PlayerSheet = memo(function PlayerSheet({
                     {selectedMatch.map}
                   </SheetTitle>
                   <SheetDescription>
-                    {selectedMatch.mode} ·{" "}
+                    {selectedMatch.mode} on{" "}
                     <LocalDateTime iso={selectedMatch.finishedAt} />
                   </SheetDescription>
                 </>
@@ -518,17 +518,18 @@ export const PlayerSheet = memo(function PlayerSheet({
                                     <EloChange change={eloChange} className="text-sm" />
                                   </div>
                                   <p className="mt-1 truncate text-sm">
-                                    {match.map} · {match.mode}
+                                    {match.map}
+                                    {" "}
+                                    <span className="ml-1 text-muted-foreground">{match.mode}</span>
                                   </p>
-                                  <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs tabular-nums text-muted-foreground">
+                                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground">
                                     {entry?.race ? (
                                       <RaceMark race={entry.race} team={entry.team} size={20} />
                                     ) : null}
-                                    <span>
-                                      {details.join(" · ")}
-                                      {details.length > 0 ? " · " : null}
-                                      <LocalDateTime iso={match.finishedAt} />
-                                    </span>
+                                    {details.map((detail) => (
+                                      <span key={detail}>{detail}</span>
+                                    ))}
+                                    <LocalDateTime iso={match.finishedAt} />
                                   </p>
                                 </button>
                               </li>

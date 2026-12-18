@@ -1,5 +1,6 @@
 import { normalizeImageUrl } from "@/lib/post-display";
-import { toCalendarDay } from "@/lib/post-date";
+import { format } from "date-fns";
+import { combineDateAndTime, parsePostDate, toCalendarDay } from "@/lib/post-date";
 import type { Post, PostFormValues } from "@/types";
 
 export const POST_LIMITS = {
@@ -15,6 +16,11 @@ export type PostFormErrors = Partial<Record<keyof PostFormValues, string>>;
 const HTTP_URL_PATTERN = /^https?:\/\/.+\..+/;
 const IMAGE_URL_PATTERN = /^(https?:\/\/.+\..+|\/.+)$/;
 
+function formatStartTime(startsAt: string | undefined): string {
+  const start = parsePostDate(startsAt);
+  return start ? format(start, "HH:mm") : "";
+}
+
 export function getInitialPostFormValues(
   initialPost: Post | undefined,
   defaultAuthor: string
@@ -26,6 +32,7 @@ export function getInitialPostFormValues(
     type: initialPost?.type ?? "EVENT",
     link: initialPost?.link ?? "",
     author: initialPost?.author ?? defaultAuthor,
+    startTime: formatStartTime(initialPost?.startsAt),
   };
 }
 
@@ -69,6 +76,14 @@ export function validatePostForm(values: PostFormValues): PostFormErrors {
   return errors;
 }
 
+/** Fields in the order the form shows them. */
+const FIELD_ORDER = ["title", "description", "link", "imageUrl", "author"] as const;
+
+/** The invalid field nearest the top of the form. */
+export function firstInvalidField(errors: PostFormErrors) {
+  return FIELD_ORDER.find((field) => errors[field]);
+}
+
 /** The post as readers would see it, built from unsaved form values. */
 export function buildPreviewPost(values: PostFormValues, date: Date): Post {
   const calendarDay = toCalendarDay(date);
@@ -83,6 +98,10 @@ export function buildPreviewPost(values: PostFormValues, date: Date): Post {
     authorId: "",
     date: calendarDay,
     datePublished: calendarDay,
+    startsAt:
+      values.type === "EVENT"
+        ? combineDateAndTime(date, values.startTime) || undefined
+        : undefined,
     published: true,
     order: 0,
   };

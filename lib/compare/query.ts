@@ -85,7 +85,7 @@ export function filterSummary(query: CompareQuery): string {
   const parts = [windowLabel, query.map ?? "All maps"];
   if (query.mode) parts.push(query.mode);
   parts.push(query.scope === "shared" ? "Shared matches only" : "Each player's matches");
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 export function activeFilterCount(query: CompareQuery): number {

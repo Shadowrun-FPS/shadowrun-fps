@@ -3,6 +3,7 @@
 import {
   AlertCircle,
   CalendarIcon,
+  Clock,
   Edit,
   Eye,
   FileText,
@@ -14,7 +15,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CoverImageField } from "@/components/posts/cover-image-field";
 import { PostCard } from "@/components/posts/post-card";
 import { PostDatePicker } from "@/components/posts/post-date-picker";
@@ -49,12 +50,19 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
 import { sanitizeStringClient } from "@/lib/client-utils";
-import { getPostDate, isUpcomingPost, toCalendarDay } from "@/lib/post-date";
+import {
+  combineDateAndTime,
+  getPostDate,
+  isUpcomingPost,
+  toCalendarDay,
+} from "@/lib/post-date";
+import { localTimeZoneName } from "@/lib/match-date";
 import { POST_TYPE_META } from "@/lib/post-display";
 import {
   POST_LIMITS,
   arePostFormValuesEqual,
   buildPreviewPost,
+  firstInvalidField,
   getInitialPostFormValues,
   validatePostForm,
   type PostFormErrors,
@@ -106,10 +114,10 @@ function FieldHeader({ htmlFor, label, required, icon, count }: FieldHeaderProps
   );
 }
 
-function FieldError({ message }: { message?: string }) {
+function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p className="flex items-center gap-1 text-xs text-destructive">
+    <p id={id} className="flex items-center gap-1 text-xs text-destructive">
       <AlertCircle className="h-3 w-3" />
       {message}
     </p>
@@ -174,6 +182,30 @@ export function PostDialog({ open, onOpenChange, initialData }: PostDialogProps)
     []
   );
 
+  // Closing the form asks first. This covers refreshing or closing the tab.
+  useEffect(() => {
+    if (!open || !isDirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [open, isDirty]);
+
+  // Set by a failed submit; the effect runs once the field is on screen.
+  const formRef = useRef<HTMLDivElement>(null);
+  const [fieldToShow, setFieldToShow] = useState<keyof PostFormValues | null>(null);
+
+  useEffect(() => {
+    if (!fieldToShow) return;
+    const selector = fieldToShow === "imageUrl" ? "#cover-field button" : `#${fieldToShow}`;
+    const field = formRef.current?.querySelector<HTMLElement>(selector);
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
+    setFieldToShow(null);
+  }, [fieldToShow]);
+
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {
       if (!nextOpen && isSaving) return;
@@ -195,6 +227,7 @@ export function PostDialog({ open, onOpenChange, initialData }: PostDialogProps)
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) {
       setIsPreviewing(false);
+      setFieldToShow(firstInvalidField(validationErrors) ?? null);
       toast({
         title: "Validation error",
         description: "Please fix the errors in the form",
@@ -223,6 +256,8 @@ export function PostDialog({ open, onOpenChange, initialData }: PostDialogProps)
           authorId: initialData?.authorId || session?.user?.id,
           // A calendar day reads the same in every timezone.
           date: toCalendarDay(date),
+          startsAt:
+            values.type === "EVENT" ? combineDateAndTime(date, values.startTime) : "",
           published: true,
         }),
       });
@@ -266,8 +301,12 @@ export function PostDialog({ open, onOpenChange, initialData }: PostDialogProps)
   return (
     <>
       <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-y-auto p-3 sm:max-h-[90vh] sm:max-w-[960px] sm:p-5 md:p-6">
-          <DialogHeader className="space-y-2 border-b border-border/40 pb-3 pr-10 text-left sm:pb-4 sm:pr-0">
+        <DialogContent
+          // Title bar and buttons stay put while the fields scroll. Very short
+          // windows scroll the whole dialog so the fields keep some room.
+          className="flex max-h-[calc(100dvh-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-h-[90vh] sm:max-w-[960px] [@media(max-height:500px)]:overflow-y-auto"
+        >
+          <DialogHeader className="shrink-0 space-y-2 border-b border-border/40 py-3 pl-3 pr-14 text-left sm:py-4 sm:pl-5 md:pl-6">
             <div className="flex items-start gap-2.5 sm:items-center sm:gap-3">
               <div className="flex-shrink-0 rounded-lg border border-primary/20 bg-primary/10 p-1.5 sm:p-2">
                 {initialData ? (
@@ -295,191 +334,243 @@ export function PostDialog({ open, onOpenChange, initialData }: PostDialogProps)
             </div>
           </DialogHeader>
 
-          {isPreviewing ? (
-            <div
-              className="pointer-events-none space-y-6 py-3 sm:py-4"
-              aria-label="Post preview"
-            >
-              <div>
-                <PostCard
-                  post={previewPost}
-                  variant="lead"
-                  upcoming={previewIsUpcoming}
-                  onOpen={noop}
-                />
-              </div>
-              <div className="max-w-sm">
-                <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  In the grid
-                </p>
-                <PostCard
-                  post={previewPost}
-                  upcoming={previewIsUpcoming}
-                  onOpen={noop}
-                />
-              </div>
-            </div>
-          ) : (
-            <div className="grid gap-6 py-3 sm:py-4 md:grid-cols-[minmax(0,1fr)_320px] md:gap-8">
-              <div className="space-y-4 sm:space-y-5">
-                <div className="space-y-2">
-                  <FieldHeader
-                    htmlFor="title"
-                    label="Title"
-                    required
-                    icon={<FileText className={iconClassName} />}
-                    count={{ current: values.title.length, max: POST_LIMITS.title }}
+          <div
+            key={isPreviewing ? "preview" : "form"}
+            ref={formRef}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 sm:px-5 md:px-6 [@media(max-height:500px)]:flex-none [@media(max-height:500px)]:overflow-visible"
+          >
+            {isPreviewing ? (
+              <div
+                className="pointer-events-none space-y-6 py-3 sm:py-4"
+                aria-label="Post preview"
+              >
+                <div>
+                  <PostCard
+                    post={previewPost}
+                    variant="lead"
+                    upcoming={previewIsUpcoming}
+                    onOpen={noop}
                   />
-                  <Input
-                    id="title"
-                    name="title"
-                    value={values.title}
-                    onChange={(event) => updateField("title", event.target.value)}
-                    placeholder="Enter post title"
-                    className={cn(
-                      fieldClassName,
-                      errors.title && "border-destructive focus:border-destructive"
-                    )}
-                  />
-                  <FieldError message={errors.title} />
                 </div>
-
-                <div className="space-y-2">
-                  <FieldHeader
-                    htmlFor="description"
-                    label="Description"
-                    required
-                    icon={<FileText className={iconClassName} />}
-                    count={{
-                      current: values.description.length,
-                      max: POST_LIMITS.description,
-                    }}
-                  />
-                  <Textarea
-                    id="description"
-                    name="description"
-                    value={values.description}
-                    onChange={(event) =>
-                      updateField("description", event.target.value)
-                    }
-                    placeholder="Write the full post. Line breaks are kept."
-                    rows={10}
-                    className={cn(
-                      "min-h-[220px] w-full border-2 text-base transition-colors touch-manipulation focus:border-primary/50 sm:text-sm",
-                      errors.description &&
-                        "border-destructive focus:border-destructive"
-                    )}
-                  />
-                  <FieldError message={errors.description} />
-                </div>
-
-                <div className="space-y-2">
-                  <FieldHeader
-                    htmlFor="link"
-                    label="Link (optional)"
-                    icon={<LinkIcon className={iconClassName} />}
-                    count={
-                      values.link
-                        ? { current: values.link.length, max: POST_LIMITS.link }
-                        : undefined
-                    }
-                  />
-                  <Input
-                    id="link"
-                    name="link"
-                    value={values.link}
-                    onChange={(event) => updateField("link", event.target.value)}
-                    placeholder="https://example.com/article"
-                    className={cn(
-                      fieldClassName,
-                      errors.link && "border-destructive focus:border-destructive"
-                    )}
-                  />
-                  <FieldError message={errors.link} />
-                  <p className="text-xs text-muted-foreground">
-                    With a link, the card opens that page. Without one, readers
-                    open the full post here on the site.
+                <div className="max-w-sm">
+                  <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    In the grid
                   </p>
+                  <PostCard
+                    post={previewPost}
+                    upcoming={previewIsUpcoming}
+                    onOpen={noop}
+                  />
                 </div>
               </div>
+            ) : (
+              <div className="grid gap-6 py-3 sm:py-4 md:grid-cols-[minmax(0,1fr)_320px] md:gap-8">
+                <div className="space-y-4 sm:space-y-5">
+                  <div className="space-y-2">
+                    <FieldHeader
+                      htmlFor="title"
+                      label="Title"
+                      required
+                      icon={<FileText className={iconClassName} />}
+                      count={{ current: values.title.length, max: POST_LIMITS.title }}
+                    />
+                    <Input
+                      id="title"
+                      name="title"
+                      aria-invalid={Boolean(errors.title)}
+                      aria-describedby={errors.title ? "title-error" : undefined}
+                      value={values.title}
+                      onChange={(event) => updateField("title", event.target.value)}
+                      placeholder="Enter post title"
+                      className={cn(
+                        fieldClassName,
+                        errors.title && "border-destructive focus:border-destructive"
+                      )}
+                    />
+                    <FieldError id="title-error" message={errors.title} />
+                  </div>
 
-              <div className="space-y-4 sm:space-y-5">
-                <CoverImageField
-                  value={values.imageUrl}
-                  onChange={(imageUrl) => updateField("imageUrl", imageUrl)}
-                  onUploaded={trackUpload}
-                  error={errors.imageUrl}
-                  disabled={isSaving}
-                />
+                  <div className="space-y-2">
+                    <FieldHeader
+                      htmlFor="description"
+                      label="Description"
+                      required
+                      icon={<FileText className={iconClassName} />}
+                      count={{
+                        current: values.description.length,
+                        max: POST_LIMITS.description,
+                      }}
+                    />
+                    <Textarea
+                      id="description"
+                      name="description"
+                      aria-invalid={Boolean(errors.description)}
+                      aria-describedby={errors.description ? "description-error" : undefined}
+                      value={values.description}
+                      onChange={(event) =>
+                        updateField("description", event.target.value)
+                      }
+                      placeholder="Write the full post. Line breaks are kept."
+                      rows={10}
+                      className={cn(
+                        "min-h-[220px] w-full border-2 text-base transition-colors touch-manipulation focus:border-primary/50 sm:text-sm",
+                        errors.description &&
+                          "border-destructive focus:border-destructive"
+                      )}
+                    />
+                    <FieldError id="description-error" message={errors.description} />
+                  </div>
 
-                <div className="space-y-2">
-                  <FieldHeader
-                    htmlFor="type"
-                    label="Type"
-                    required
-                    icon={<Type className={iconClassName} />}
-                  />
-                  <Select
-                    value={values.type}
-                    onValueChange={(value) => updateField("type", value as PostType)}
-                  >
-                    <SelectTrigger
-                      id="type"
-                      className="min-h-[44px] w-full border-2 text-base touch-manipulation sm:min-h-[40px] sm:text-sm"
+                  <div className="space-y-2">
+                    <FieldHeader
+                      htmlFor="link"
+                      label="Link (optional)"
+                      icon={<LinkIcon className={iconClassName} />}
+                      count={
+                        values.link
+                          ? { current: values.link.length, max: POST_LIMITS.link }
+                          : undefined
+                      }
+                    />
+                    <Input
+                      id="link"
+                      name="link"
+                      aria-invalid={Boolean(errors.link)}
+                      aria-describedby={errors.link ? "link-error" : undefined}
+                      value={values.link}
+                      onChange={(event) => updateField("link", event.target.value)}
+                      placeholder="https://example.com/article"
+                      className={cn(
+                        fieldClassName,
+                        errors.link && "border-destructive focus:border-destructive"
+                      )}
+                    />
+                    <FieldError id="link-error" message={errors.link} />
+                    <p className="text-xs text-muted-foreground">
+                      With a link, the card opens that page. Without one, readers
+                      open the full post here on the site.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-4 sm:space-y-5">
+                  <div id="cover-field">
+                    <CoverImageField
+                      value={values.imageUrl}
+                      onChange={(imageUrl) => updateField("imageUrl", imageUrl)}
+                      onUploaded={trackUpload}
+                      error={errors.imageUrl}
+                      disabled={isSaving}
+                    />
+                  </div>
+
+                  <div className="grid gap-4 min-[360px]:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] min-[360px]:gap-3">
+                    <div className="space-y-2">
+                      <FieldHeader
+                        htmlFor="type"
+                        label="Type"
+                        required
+                        icon={<Type className={iconClassName} />}
+                      />
+                      <Select
+                        value={values.type}
+                        onValueChange={(value) => updateField("type", value as PostType)}
+                      >
+                        <SelectTrigger
+                          id="type"
+                          className="min-h-[44px] w-full border-2 text-base touch-manipulation sm:min-h-[40px] sm:text-sm"
+                        >
+                          <SelectValue placeholder="Select post type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {POST_TYPES.map((type) => (
+                            <SelectItem key={type} value={type}>
+                              {POST_TYPE_META[type].label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <FieldHeader
+                        htmlFor="author"
+                        label="Author"
+                        required
+                        icon={<User className={iconClassName} />}
+                        count={{ current: values.author.length, max: POST_LIMITS.author }}
+                      />
+                      <Input
+                        id="author"
+                        name="author"
+                        aria-invalid={Boolean(errors.author)}
+                        aria-describedby={errors.author ? "author-error" : undefined}
+                        value={values.author}
+                        onChange={(event) => updateField("author", event.target.value)}
+                        placeholder="Author name"
+                        className={cn(
+                          fieldClassName,
+                          errors.author && "border-destructive focus:border-destructive"
+                        )}
+                      />
+                      <FieldError id="author-error" message={errors.author} />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div
+                      className={cn(
+                        "grid gap-4 min-[360px]:gap-3",
+                        values.type === "EVENT" &&
+                          "min-[360px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]",
+                      )}
                     >
-                      <SelectValue placeholder="Select post type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {POST_TYPES.map((type) => (
-                        <SelectItem key={type} value={type}>
-                          {POST_TYPE_META[type].label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                      <div className="space-y-2">
+                        <FieldHeader
+                          htmlFor="date"
+                          label="Date"
+                          icon={<CalendarIcon className={iconClassName} />}
+                        />
+                        <PostDatePicker id="date" value={date} onChange={setDate} />
+                      </div>
 
-                <div className="space-y-2">
-                  <FieldHeader
-                    htmlFor="date"
-                    label="Date"
-                    icon={<CalendarIcon className={iconClassName} />}
-                  />
-                  <PostDatePicker id="date" value={date} onChange={setDate} />
-                </div>
-
-                <div className="space-y-2">
-                  <FieldHeader
-                    htmlFor="author"
-                    label="Author"
-                    required
-                    icon={<User className={iconClassName} />}
-                    count={{ current: values.author.length, max: POST_LIMITS.author }}
-                  />
-                  <Input
-                    id="author"
-                    name="author"
-                    value={values.author}
-                    onChange={(event) => updateField("author", event.target.value)}
-                    placeholder="Author name"
-                    className={cn(
-                      fieldClassName,
-                      errors.author && "border-destructive focus:border-destructive"
-                    )}
-                  />
-                  <FieldError message={errors.author} />
+                      {values.type === "EVENT" ? (
+                        <div className="space-y-2">
+                          <FieldHeader
+                            htmlFor="startTime"
+                            label="Start time"
+                            icon={<Clock className={iconClassName} />}
+                          />
+                          <Input
+                            id="startTime"
+                            name="startTime"
+                            type="time"
+                            aria-describedby="startTime-hint"
+                            value={values.startTime}
+                            onChange={(event) => updateField("startTime", event.target.value)}
+                            className={cn(fieldClassName, "dark:[color-scheme:dark]")}
+                          />
+                        </div>
+                      ) : null}
+                    </div>
+                    {values.type === "EVENT" ? (
+                      <p id="startTime-hint" className="text-xs text-muted-foreground" suppressHydrationWarning>
+                        Optional. Enter it in your time ({localTimeZoneName()}); visitors see theirs.
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
-          <DialogFooter className="flex-col gap-3 border-t border-border/40 pt-4 sm:flex-row sm:gap-2">
+          <DialogFooter className="grid shrink-0 grid-cols-2 gap-2 border-t border-border/40 p-3 sm:flex sm:flex-row sm:px-5 sm:py-4 md:px-6">
             <Button
               type="button"
               variant="outline"
               onClick={() => handleOpenChange(false)}
               disabled={isSaving}
-              className="order-3 min-h-[44px] w-full touch-manipulation text-base sm:order-1 sm:min-h-[40px] sm:w-auto sm:text-sm"
+              className="order-2 min-h-[44px] w-full touch-manipulation text-base sm:order-1 sm:min-h-[40px] sm:w-auto sm:text-sm"
             >
               Cancel
             </Button>
@@ -488,7 +579,7 @@ export function PostDialog({ open, onOpenChange, initialData }: PostDialogProps)
               variant="secondary"
               onClick={() => setIsPreviewing((current) => !current)}
               disabled={isSaving}
-              className="order-2 min-h-[44px] w-full touch-manipulation text-base sm:min-h-[40px] sm:w-auto sm:text-sm"
+              className="order-3 min-h-[44px] w-full touch-manipulation text-base sm:order-2 sm:min-h-[40px] sm:w-auto sm:text-sm"
             >
               {isPreviewing ? (
                 <>
@@ -506,7 +597,7 @@ export function PostDialog({ open, onOpenChange, initialData }: PostDialogProps)
               type="button"
               onClick={handleSubmit}
               disabled={isSaving}
-              className="order-1 min-h-[44px] w-full touch-manipulation text-base sm:order-3 sm:min-h-[40px] sm:w-auto sm:text-sm"
+              className="order-1 col-span-2 min-h-[44px] w-full touch-manipulation text-base sm:order-3 sm:min-h-[40px] sm:w-auto sm:text-sm"
             >
               {isSaving ? (
                 <>

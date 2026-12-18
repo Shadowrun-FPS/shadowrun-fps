@@ -72,7 +72,16 @@ export const LeaderboardRow = memo(function LeaderboardRow({
               <span>{raceRow.wins}–{raceRow.losses} W/L</span>
             </span>
           ) : (
-            `${showMatches ? `${player.matches} ${player.matches === 1 ? "match" : "matches"} · ` : ""}${player.wins}–${player.losses} W/L`
+            <span className="flex gap-3">
+              {showMatches ? (
+                <span>
+                  {player.matches} {player.matches === 1 ? "match" : "matches"}
+                </span>
+              ) : null}
+              <span>
+                {player.wins}–{player.losses} W/L
+              </span>
+            </span>
           )}
         </span>
       </span>

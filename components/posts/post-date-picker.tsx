@@ -178,7 +178,7 @@ export function PostDatePicker({ id, value, onChange }: PostDatePickerProps) {
           )}
         >
           <CalendarIcon className="mr-2 h-4 w-4 flex-shrink-0" />
-          <span className="truncate">{format(value, "PPP")}</span>
+          <span className="truncate">{format(value, "MMM d, yyyy")}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0 sm:min-w-[350px]" align="start">

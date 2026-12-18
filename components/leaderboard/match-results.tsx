@@ -93,10 +93,12 @@ const MatchPlayerRow = memo(function MatchPlayerRow({
         <EloChange change={player.eloChange} className="text-sm" />
       </span>
       {stats ? (
-        <span className="mt-1 block text-xs tabular-nums text-muted-foreground">
-          {stats.kills} K · {stats.deaths} D · {stats.resurrects} res ·{" "}
-          {formatPercent(matchPlayerAccuracy(player))} acc ·{" "}
-          {formatBonus(stats.scoreboardBonus)}
+        <span className="mt-1 flex flex-wrap gap-x-3 text-xs tabular-nums text-muted-foreground">
+          <span>{stats.kills} K</span>
+          <span>{stats.deaths} D</span>
+          <span>{stats.resurrects} res</span>
+          <span>{formatPercent(matchPlayerAccuracy(player))} acc</span>
+          <span>{formatBonus(stats.scoreboardBonus)}</span>
         </span>
       ) : (
         <span className="mt-1 block text-xs text-muted-foreground">No end-game stats</span>
@@ -230,9 +232,9 @@ export const MatchResults = memo(function MatchResults({
               ? `${perspectiveLabel} ${leftWon ? "won" : "lost"}`
               : `${RANKED_TEAM_LABELS[winner]} won`}
           {match.format === "bo3"
-            ? " · Best of 3"
+            ? ", best of 3"
             : match.rosterLabel
-              ? ` · ${match.rosterLabel}`
+              ? `, ${match.rosterLabel}`
               : ""}
         </p>
       </div>

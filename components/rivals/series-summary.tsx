@@ -31,7 +31,7 @@ function RecordLine({ label, record }: { label: string; record: SeriesRecord }) 
       </p>
       <p className="text-xs text-muted-foreground">
         {record.meetings} meetings
-        {record.unresolved > 0 ? ` · ${record.unresolved} unresolved` : ""}
+        {record.unresolved > 0 ? `, ${record.unresolved} unresolved` : ""}
       </p>
     </div>
   );
@@ -141,10 +141,9 @@ export function SeriesSummary({
         </p>
         <ResultPips results={lifetime.lastFive} />
       </div>
-      <p className="text-sm text-muted-foreground">
-        First {first ? formatMatchDateTime(first.finishedAt) : "—"}
-        {" · "}
-        Latest {latest ? formatMatchDateTime(latest.finishedAt) : "—"}
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <span>First {first ? formatMatchDateTime(first.finishedAt) : "—"}</span>
+        <span>Latest {latest ? formatMatchDateTime(latest.finishedAt) : "—"}</span>
       </p>
       {stakes.length > 0 ? (
         <ul className="space-y-1 text-sm">
@@ -184,7 +183,7 @@ function SeriesDetail({
             >
               <span className="min-w-0 truncate">{map.map}</span>
               <span className="shrink-0 tabular-nums text-muted-foreground">
-                {formatSeriesScore(map.wins, map.losses)} · {map.meetings}{" "}
+                {formatSeriesScore(map.wins, map.losses)} in {map.meetings}{" "}
                 {map.meetings === 1 ? "meeting" : "meetings"}
               </span>
             </li>
@@ -208,7 +207,7 @@ function SeriesDetail({
                   className="flex flex-col gap-1 rounded-lg border border-border/60 px-3 py-2 text-sm hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <span>
-                    {formatMatchDateTime(encounter.finishedAt)} · {encounter.map}
+                    {encounter.map} on {formatMatchDateTime(encounter.finishedAt)}
                   </span>
                   <span className="tabular-nums">
                     {result === "win" ? "Win" : result === "loss" ? "Loss" : "Result unavailable"}{" "}

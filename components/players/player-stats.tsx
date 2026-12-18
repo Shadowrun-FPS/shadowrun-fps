@@ -186,7 +186,7 @@ export const PlayerStats = memo(function PlayerStats({
           </Button>
           <h2 className="text-xl font-semibold tracking-tight">{selectedMatch.map}</h2>
           <p className="text-sm text-muted-foreground">
-            {selectedMatch.mode} · <LocalDateTime iso={selectedMatch.finishedAt} />
+            {selectedMatch.mode} on <LocalDateTime iso={selectedMatch.finishedAt} />
           </p>
           <MatchResults
             match={selectedMatch}
@@ -306,15 +306,16 @@ const MatchList = memo(function MatchList({
                 <EloChange change={eloChange} className="text-sm" />
               </div>
               <p className="mt-1 truncate text-sm">
-                {match.map} · {match.mode}
+                {match.map}
+                {" "}
+                <span className="ml-1 text-muted-foreground">{match.mode}</span>
               </p>
-              <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs tabular-nums text-muted-foreground">
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground">
                 {entry?.race ? <RaceMark race={entry.race} team={entry.team} size={20} /> : null}
-                <span>
-                  {details.join(" · ")}
-                  {details.length > 0 ? " · " : null}
-                  <LocalDateTime iso={match.finishedAt} />
-                </span>
+                {details.map((detail) => (
+                  <span key={detail}>{detail}</span>
+                ))}
+                <LocalDateTime iso={match.finishedAt} />
               </p>
             </button>
           </li>

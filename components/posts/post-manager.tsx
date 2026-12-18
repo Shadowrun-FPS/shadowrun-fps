@@ -1,7 +1,22 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import {
   Dialog,
   DialogContent,
@@ -11,38 +26,15 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
-import {
-  Loader2,
-  Edit,
-  Trash2,
-  ArrowUp,
-  ArrowDown,
-  FileText,
-  RefreshCw,
-  AlertCircle,
-  Search,
-  ExternalLink,
-  GripVertical,
-  X,
-} from "lucide-react";
+import { ToastAction } from "@/components/ui/toast";
+import { DeletedPosts } from "./deleted-posts";
+import { ManagePostRow } from "./manage-post-row";
+import { FileText, Loader2, RefreshCw, Search, X } from "lucide-react";
 import { PostDialog } from "./post-dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { PostCoverImage } from "./post-cover-image";
-import { PostTypeBadge } from "./post-type-badge";
-import { formatPostDate } from "@/lib/post-date";
-import type { Post } from "@/types";
-import { Card, CardContent } from "@/components/ui/card";
+import { POST_TYPE_META } from "@/lib/post-display";
+import { movePost } from "@/lib/post-order";
+import type { ManagedPost } from "@/types";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -52,10 +44,13 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
+/** How long a deleted row takes to fold shut; matches `Collapse`. */
+const COLLAPSE_MS = 300;
+
 interface PostManagerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Show Edit/Delete row (e.g. admin). Row 1 always shows reorder + optional Visit link. */
+  /** Show the Edit and Delete buttons. */
   canManagePosts?: boolean;
 }
 
@@ -66,27 +61,33 @@ export function PostManager({
 }: PostManagerProps) {
   const router = useRouter();
   const { toast } = useToast();
-  const [posts, setPosts] = useState<Post[]>([]);
+  const [posts, setPosts] = useState<ManagedPost[]>([]);
+  // The list is only replaced by a spinner before the first load, so later
+  // reloads keep the reader's place.
   const [isLoading, setIsLoading] = useState(true);
-  const [editPost, setEditPost] = useState<Post | null>(null);
-  const [deletePostId, setDeletePostId] = useState<string | null>(null);
-  const [reorderingPostId, setReorderingPostId] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [editPost, setEditPost] = useState<ManagedPost | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [restoredId, setRestoredId] = useState<string | null>(null);
+  const removeTimer = useRef<ReturnType<typeof setTimeout>>();
+  const [trashVersion, setTrashVersion] = useState(0);
+  const [isReordering, setIsReordering] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState<string>("all");
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
 
   const fetchPosts = useCallback(async () => {
-    setIsLoading(true);
+    setIsRefreshing(true);
     try {
-      const response = await fetch(`/api/posts?t=${Date.now()}`, {
-        cache: "no-store",
-      });
+      const response = await fetch("/api/posts/manage", { cache: "no-store" });
       if (!response.ok) {
         throw new Error("Failed to fetch posts");
       }
-      const data = await response.json();
-      setPosts(data);
+      setPosts(await response.json());
     } catch (error) {
       if (process.env.NODE_ENV === "development") {
         console.error("Error fetching posts:", error);
@@ -98,19 +99,55 @@ export function PostManager({
       });
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
   }, [toast]);
 
+  // Load when the window opens, and again after the edit window closes.
   useEffect(() => {
-    fetchPosts();
-  }, [fetchPosts]);
+    if (open && !editPost) void fetchPosts();
+  }, [open, editPost, fetchPosts]);
 
-  const handleDelete = async () => {
-    if (!deletePostId) return;
-    // Note: isDeleting state would be needed for duplicate prevention, but this is handled by deletePostId state
+  const restorePost = useCallback(
+    async (postId: string) => {
+      try {
+        const response = await fetch(`/api/posts/${postId}`, { method: "POST" });
+        if (!response.ok) throw new Error("Failed to restore post");
+        // Undo can arrive while the row is still folding shut; it just reopens.
+        clearTimeout(removeTimer.current);
+        setRemovingId(null);
+        setRestoredId(postId);
+        toast({ title: "Post restored", description: "It is back on the events page." });
+        router.refresh();
+        setTrashVersion((current) => current + 1);
+        await fetchPosts();
+      } catch {
+        toast({
+          title: "Error",
+          description: "Failed to restore post",
+          variant: "destructive",
+        });
+      }
+    },
+    [fetchPosts, router, toast]
+  );
 
+  /** Folds the row shut, then takes it out of the list. */
+  const removeRow = (postId: string) => {
+    const drop = () => setPosts((current) => current.filter((post) => post._id !== postId));
+    clearTimeout(removeTimer.current);
+    setRestoredId(null);
+    setRemovingId(postId);
+    removeTimer.current = setTimeout(() => {
+      drop();
+      setRemovingId(null);
+    }, COLLAPSE_MS);
+  };
+
+  // No question first: Undo and Recently deleted put it back.
+  const handleDelete = async ({ _id: deletedId, title }: ManagedPost) => {
     try {
-      const response = await fetch(`/api/posts/${deletePostId}`, {
+      const response = await fetch(`/api/posts/${deletedId}`, {
         method: "DELETE",
       });
 
@@ -120,12 +157,18 @@ export function PostManager({
 
       toast({
         title: "Post deleted",
-        description: "The post has been deleted successfully",
+        description: `"${title}" is in Recently deleted.`,
+        duration: 10000,
+        action: (
+          <ToastAction altText="Undo deleting the post" onClick={() => void restorePost(deletedId)}>
+            Undo
+          </ToastAction>
+        ),
       });
+      setTrashVersion((current) => current + 1);
 
       router.refresh();
-      setPosts(posts.filter((post) => post._id !== deletePostId));
-      setDeletePostId(null);
+      removeRow(deletedId);
     } catch (error) {
       if (process.env.NODE_ENV === "development") {
         console.error("Error deleting post:", error);
@@ -138,60 +181,28 @@ export function PostManager({
     }
   };
 
-  const handleBulkReorder = async (newOrderedPosts: Post[]) => {
-    if (reorderingPostId) return; // Prevent duplicate submissions
-    setReorderingPostId("bulk"); // Use a special value for bulk operations
+  /** Saves a new order. The list changes at once and goes back if saving fails. */
+  const saveOrder = async (ordered: ManagedPost[], movedId: string) => {
+    setIsReordering(true);
+    const reordered = ordered.map((post, index) => ({ ...post, order: index }));
+    setPosts(reordered);
 
     try {
-      // Prepare the bulk reorder payload
-      const reorderedPayload = newOrderedPosts.map((post, index) => ({
-        _id: post._id,
-        order: index,
-      }));
-
-      const response = await fetch(`/api/posts/reorder`, {
+      const response = await fetch("/api/posts/reorder", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          posts: reorderedPayload,
+          movedId,
+          posts: reordered.map(({ _id, order }) => ({ _id, order })),
         }),
       });
-
       if (!response.ok) {
         throw new Error("Failed to reorder posts");
       }
 
-      // Update order values in the new array to match the new positions
-      const updatedPosts = newOrderedPosts.map((post, index) => ({
-        ...post,
-        order: index,
-      }));
-
-      // Optimistically update the UI immediately with correct order values
-      // This ensures the UI updates instantly before the server response
-      setPosts(updatedPosts);
-
+      toast({ title: "Order saved" });
       // Reload the server-rendered public list with the new order
       router.refresh();
-
-      // Refresh from server to ensure consistency
-      // This will update with the actual server state after the reorder completes
-      try {
-        await fetchPosts();
-      } catch (error) {
-        // If refresh fails, the optimistic update is still in place
-        // The user will see the reordered list even if the refresh fails
-        if (process.env.NODE_ENV === "development") {
-          console.error("Error refreshing posts after reorder:", error);
-        }
-      }
-
-      toast({
-        title: "✓ Posts reordered",
-        description: "The post order has been saved successfully",
-      });
     } catch (error) {
       if (process.env.NODE_ENV === "development") {
         console.error("Error reordering posts:", error);
@@ -201,482 +212,189 @@ export function PostManager({
         description: "Failed to reorder posts",
         variant: "destructive",
       });
-      // Revert on error
-      await fetchPosts();
     } finally {
-      setReorderingPostId(null); // Clear the reordering state
+      // Either way, show what is stored.
+      await fetchPosts();
+      setIsReordering(false);
     }
   };
 
-  const handleReorder = async (postId: string, direction: "up" | "down") => {
-    if (reorderingPostId) return; // Prevent duplicate submissions
-    
-    // Sort all posts by order field (not by date) for reordering operations
-    const orderSortedPosts = [...posts].sort((a, b) => {
-      const orderA = a.order ?? 0;
-      const orderB = b.order ?? 0;
-      return orderA - orderB;
-    });
-    
-    const currentIndex = orderSortedPosts.findIndex((post) => post._id === postId);
-    if (currentIndex === -1) return;
-    
-    if (
-      (direction === "up" && currentIndex === 0) ||
-      (direction === "down" && currentIndex === orderSortedPosts.length - 1)
-    ) {
-      return; // Can't move further in this direction
-    }
-
-    const newIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1;
-    
-    // Create new ordered array based on order field
-    const newPosts = [...orderSortedPosts];
-    const [movedPost] = newPosts.splice(currentIndex, 1);
-    newPosts.splice(newIndex, 0, movedPost);
-
-    // Use bulk reorder
-    await handleBulkReorder(newPosts);
+  /** Moves a post to where another one is. */
+  const moveTo = (postId: string, targetId: string) => {
+    if (isReordering) return;
+    const ordered = movePost(posts, postId, targetId);
+    if (ordered !== posts) void saveOrder(ordered, postId);
   };
 
-  // Drag and drop handlers
-  const handleDragStart = (index: number) => {
-    setDraggedIndex(index);
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    setIsDragging(false);
+    if (over) moveTo(String(active.id), String(over.id));
   };
 
-  const handleDragOver = (e: React.DragEvent, index: number) => {
-    e.preventDefault();
-    if (draggedIndex !== null && draggedIndex !== index) {
-      setDragOverIndex(index);
-    }
+  // Spoken to screen reader users while they carry a row with the keyboard.
+  const titleOf = (id: string | number) => posts.find((post) => post._id === id)?.title ?? "post";
+  const placeOf = (id: string | number) => posts.findIndex((post) => post._id === id) + 1;
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `Picked up ${titleOf(active.id)}.`,
+    onDragOver: ({ active, over }) =>
+      over ? `${titleOf(active.id)} is over position ${placeOf(over.id)}.` : undefined,
+    onDragEnd: ({ active, over }) =>
+      over
+        ? `${titleOf(active.id)} dropped at position ${placeOf(over.id)}.`
+        : `${titleOf(active.id)} dropped.`,
+    onDragCancel: ({ active }) => `${titleOf(active.id)} was not moved.`,
   };
 
-  const handleDragLeave = () => {
-    setDragOverIndex(null);
-  };
-
-  const handleDrop = async (e: React.DragEvent, dropIndex: number) => {
-    e.preventDefault();
-    setDragOverIndex(null);
-
-    if (draggedIndex === null || draggedIndex === dropIndex) {
-      setDraggedIndex(null);
-      return;
-    }
-
-    // Sort posts by order field first (not by date) for reordering operations
-    const orderSortedPosts = [...posts].sort((a, b) => {
-      const orderA = a.order ?? 0;
-      const orderB = b.order ?? 0;
-      return orderA - orderB;
-    });
-
-    // Get the actual post index from filtered posts, but find in order-sorted array
-    const draggedPost = filteredPosts[draggedIndex];
-    const actualDraggedIndex = orderSortedPosts.findIndex((p) => p._id === draggedPost._id);
-    const dropPost = filteredPosts[dropIndex];
-    const actualDropIndex = orderSortedPosts.findIndex((p) => p._id === dropPost._id);
-
-    if (actualDraggedIndex === -1 || actualDropIndex === -1) {
-      setDraggedIndex(null);
-      return;
-    }
-
-    // Create new ordered array based on order field
-    const newPosts = [...orderSortedPosts];
-    const [movedPost] = newPosts.splice(actualDraggedIndex, 1);
-    newPosts.splice(actualDropIndex, 0, movedPost);
-
-    setDraggedIndex(null);
-
-    // Use bulk reorder
-    await handleBulkReorder(newPosts);
-  };
-
-  const handleDragEnd = () => {
-    setDraggedIndex(null);
-    setDragOverIndex(null);
-  };
-
-  // Filter and sort posts by order (not by date) for the manage modal
-  const filteredPosts = posts
-    .filter((post) => {
-    const matchesSearch =
-      !searchQuery ||
-      post.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      post.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      post.author?.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesType = filterType === "all" || post.type === filterType;
-    
-    return matchesSearch && matchesType;
-    })
-    .sort((a, b) => {
-      // Sort by order field first (for manual ordering)
-      const orderA = a.order ?? 0;
-      const orderB = b.order ?? 0;
-      return orderA - orderB;
-  });
-
-  // Get unique post types for filter (stable order)
-  const postTypes = Array.from(new Set(posts.map((post) => post.type).filter(Boolean))).sort(
-    (a, b) => String(a).localeCompare(String(b))
+  const query = searchQuery.trim().toLowerCase();
+  // `posts` is kept in display order; filtering only hides some of them.
+  const visiblePosts = posts.filter(
+    (post) =>
+      (filterType === "all" || post.type === filterType) &&
+      (!query ||
+        [post.title, post.description, post.author].some((text) =>
+          text?.toLowerCase().includes(query)
+        ))
   );
-
-  const globalOrderSorted = useMemo(
-    () =>
-      [...posts].sort((a, b) => {
-        const orderA = a.order ?? 0;
-        const orderB = b.order ?? 0;
-        return orderA - orderB;
-      }),
-    [posts]
-  );
-
-  // Refresh posts after edit dialog closes
-  useEffect(() => {
-    if (!editPost && open) {
-      const timer = setTimeout(() => {
-        fetchPosts();
-      }, 100);
-      return () => clearTimeout(timer);
-    }
-  }, [editPost, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const postTypes = Array.from(new Set(posts.map((post) => post.type))).sort();
 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="w-[calc(100vw-1rem)] max-w-[min(100vw-1rem,900px)] rounded-2xl border-border/60 shadow-xl sm:max-w-[900px] max-h-[min(100dvh-1rem,calc(100vh-2rem))] sm:max-h-[85vh] overflow-y-auto overflow-x-hidden p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:p-4 md:p-6">
-          <DialogHeader className="space-y-2 sm:space-y-2.5 pb-3 sm:pb-4 border-b border-border/40 pr-12 sm:pr-16 md:pr-20 text-left">
-            <div className="flex flex-col gap-3 justify-between items-stretch sm:flex-row sm:items-center sm:gap-4">
-              <div className="flex-1 min-w-0">
-                <DialogTitle className="text-base font-bold leading-tight break-words sm:text-lg md:text-xl lg:text-2xl">
-                  Manage Posts
-                </DialogTitle>
-                <DialogDescription className="mt-1 text-xs break-words sm:text-sm text-muted-foreground">
-                  Drag to reorder • Tap arrows to move • Edit or delete posts
+        <DialogContent
+          // Escape puts a carried row back instead of closing the window.
+          onEscapeKeyDown={(event) => isDragging && event.preventDefault()}
+          className="max-h-[min(100dvh-1rem,calc(100vh-2rem))] w-[calc(100vw-1rem)] max-w-[min(100vw-1rem,900px)] overflow-y-auto overflow-x-hidden rounded-2xl border-border/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] shadow-xl sm:max-h-[85vh] sm:max-w-[900px] sm:p-4 md:p-6">
+          <DialogHeader className="border-b border-border/40 pb-3 pr-12 text-left sm:pr-16">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <DialogTitle className="text-lg font-bold md:text-xl">Manage Posts</DialogTitle>
+                <DialogDescription className="mt-1 text-xs sm:text-sm">
+                  Drag a handle to reorder. Tap a post to edit it.
                 </DialogDescription>
               </div>
               <Button
                 variant="outline"
-                onClick={fetchPosts}
-                disabled={isLoading}
-                className="w-full shrink-0 gap-2 rounded-xl px-4 h-11 sm:h-9 sm:w-auto sm:px-5 touch-manipulation"
+                size="icon"
+                onClick={() => void fetchPosts()}
+                disabled={isRefreshing}
+                className="h-11 w-11 shrink-0 touch-manipulation sm:h-9 sm:w-9"
+                aria-label="Refresh posts"
                 title="Refresh posts"
               >
-                {isLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <RefreshCw className="w-4 h-4" />
-                )}
-                <span className="text-sm">Refresh</span>
+                <RefreshCw
+                  className={cn("h-4 w-4", isRefreshing && "animate-spin")}
+                  aria-hidden="true"
+                />
               </Button>
             </div>
           </DialogHeader>
 
-          {/* Search + post type filter (dropdown below search) */}
-          {!isLoading && posts.length > 0 && (
-            <div className="flex flex-col gap-3 pt-3 sm:pt-4 border-b border-border/40 pb-3 sm:pb-4">
-              <div className="relative w-full">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+          {posts.length > 0 && (
+            <div className="flex flex-col gap-2 pt-3 sm:flex-row">
+              <div className="relative flex-1">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
                 <Input
                   type="text"
-                  placeholder="Search posts by title, description, or author..."
+                  placeholder="Search posts"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className={cn(
-                    "rounded-xl pl-9 h-11 sm:h-10",
-                    searchQuery.trim() ? "pr-10" : "pr-3"
-                  )}
-                  aria-label="Search posts"
+                  className="h-11 rounded-xl pl-9 pr-10 sm:h-10"
+                  aria-label="Search posts by title, description or author"
                 />
-                {searchQuery.trim() ? (
+                {query ? (
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label="Clear search"
                   >
-                    <X className="h-4 w-4" aria-hidden />
+                    <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 ) : null}
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-                <Label
-                  htmlFor="post-type-filter"
-                  className="text-sm font-medium text-muted-foreground shrink-0 sm:min-w-[5.5rem]"
+              <Select value={filterType} onValueChange={setFilterType}>
+                <SelectTrigger
+                  aria-label="Post type"
+                  className="h-11 rounded-xl sm:h-10 sm:w-44"
                 >
-                  Post type
-                </Label>
-                <Select value={filterType} onValueChange={setFilterType}>
-                  <SelectTrigger
-                    id="post-type-filter"
-                    className="h-11 rounded-xl sm:h-10 w-full min-w-0 sm:w-fit sm:min-w-[10rem] sm:max-w-[13rem]"
-                  >
-                    <SelectValue placeholder="Filter by post type" />
-                  </SelectTrigger>
-                  <SelectContent position="popper" className="z-[100]">
-                    <SelectItem value="all">All ({posts.length})</SelectItem>
-                    {postTypes.map((type) => (
-                      <SelectItem key={type} value={type}>
-                        {type} ({posts.filter((p) => p.type === type).length})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper" className="z-[100]">
+                  <SelectItem value="all">All types ({posts.length})</SelectItem>
+                  {postTypes.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {POST_TYPE_META[type].pluralLabel} (
+                      {posts.filter((post) => post.type === type).length})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
 
-          <div className="mt-2.5 min-[375px]:mt-3 sm:mt-4 md:mt-6">
+          <div className="mt-3">
             {isLoading ? (
-              <div className="flex flex-col justify-center items-center py-6 min-[375px]:py-8 sm:py-12 md:py-16">
-                <Loader2 className="h-7 w-7 min-[375px]:h-8 min-[375px]:w-8 sm:h-10 sm:w-10 animate-spin text-muted-foreground mb-3 min-[375px]:mb-4" />
-                <p className="text-xs min-[375px]:text-sm sm:text-base text-muted-foreground">
-                  Loading posts...
+              <div className="flex flex-col items-center justify-center py-12" role="status">
+                <Loader2 className="mb-3 h-8 w-8 animate-spin text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">Loading posts...</p>
+              </div>
+            ) : visiblePosts.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/5 px-4 py-12 text-center">
+                <FileText className="mb-3 h-8 w-8 text-muted-foreground" aria-hidden="true" />
+                <h3 className="mb-1 font-semibold">No posts found</h3>
+                <p className="max-w-sm text-sm text-muted-foreground">
+                  {posts.length > 0
+                    ? "Try adjusting your search or filter."
+                    : "Create your first post to share events and news with the community."}
                 </p>
               </div>
             ) : (
-              <div className="space-y-2 min-[375px]:space-y-2.5 sm:space-y-3 md:space-y-4">
-                {filteredPosts.length === 0 && posts.length > 0 ? (
-                  <Card className="rounded-2xl border border-dashed border-border/60 bg-muted/5">
-                    <CardContent className="flex flex-col justify-center items-center py-6 min-[375px]:py-8 sm:py-12 md:py-16 text-center px-2.5 min-[375px]:px-3 sm:px-4">
-                      <div className="p-2.5 min-[375px]:p-3 sm:p-4 rounded-full bg-muted/50 mb-3 min-[375px]:mb-4">
-                        <Search className="w-7 h-7 min-[375px]:w-8 min-[375px]:h-8 sm:w-10 sm:h-10 text-muted-foreground" />
-                      </div>
-                      <h3 className="text-sm min-[375px]:text-base sm:text-lg font-semibold mb-1.5 min-[375px]:mb-2">
-                        No posts found
-                      </h3>
-                      <p className="text-xs min-[375px]:text-sm sm:text-base text-muted-foreground max-w-sm break-words">
-                        Try adjusting your search or filter criteria.
-                      </p>
-                    </CardContent>
-                  </Card>
-                ) : posts.length === 0 ? (
-                  <Card className="rounded-2xl border border-dashed border-border/60 bg-muted/5">
-                    <CardContent className="flex flex-col justify-center items-center py-6 min-[375px]:py-8 sm:py-12 md:py-16 text-center px-2.5 min-[375px]:px-3 sm:px-4">
-                      <div className="p-2.5 min-[375px]:p-3 sm:p-4 rounded-full bg-muted/50 mb-3 min-[375px]:mb-4">
-                        <FileText className="w-7 h-7 min-[375px]:w-8 min-[375px]:h-8 sm:w-10 sm:h-10 text-muted-foreground" />
-                      </div>
-                      <h3 className="text-sm min-[375px]:text-base sm:text-lg font-semibold mb-1.5 min-[375px]:mb-2">
-                        No posts found
-                      </h3>
-                      <p className="text-xs min-[375px]:text-sm sm:text-base text-muted-foreground max-w-sm break-words">
-                        Create your first post to get started sharing events and
-                        news with the community.
-                      </p>
-                    </CardContent>
-                  </Card>
-                ) : (
-                  <div className="space-y-2 min-[375px]:space-y-2.5 sm:space-y-3 md:space-y-4">
-                    {filteredPosts.map((post, index) => {
-                      // filteredPosts is already sorted by order, so index matches order position
-                      // Use the post's order field as the source of truth for display
-                      const displayOrder = post.order ?? index;
-                      const externalUrl = post.link;
-                      const globalIndex = globalOrderSorted.findIndex(
-                        (p) => p._id === post._id
-                      );
-                      const isDragging = draggedIndex === index;
-                      const isDragOver = dragOverIndex === index;
-                      return (
-                      <Card
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                accessibility={{ announcements }}
+                onDragStart={() => setIsDragging(true)}
+                onDragCancel={() => setIsDragging(false)}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext
+                  items={visiblePosts.map((post) => post._id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <ul aria-busy={isReordering}>
+                    {visiblePosts.map((post, index) => (
+                      <ManagePostRow
                         key={post._id}
-                        draggable
-                        onDragStart={() => handleDragStart(index)}
-                        onDragOver={(e) => handleDragOver(e, index)}
-                        onDragLeave={handleDragLeave}
-                        onDrop={(e) => handleDrop(e, index)}
-                        onDragEnd={handleDragEnd}
-                        className={cn(
-                          "rounded-2xl border border-border/70 shadow-sm transition-all duration-200 touch-manipulation w-full max-w-full overflow-hidden",
-                          !isDragging &&
-                            "hover:border-primary/35 hover:shadow-md",
-                          isDragging &&
-                            "opacity-50 scale-[0.98] shadow-lg border-primary/80 rotate-[0.5deg]",
-                          isDragOver &&
-                            "border-primary/70 shadow-md scale-[1.01] bg-primary/5"
-                        )}
-                      >
-                        <CardContent className="p-2.5 min-[375px]:p-3 sm:p-4 md:p-5 lg:p-6 w-full max-w-full overflow-hidden">
-                          <div className="flex flex-col gap-2.5 min-[375px]:gap-3 sm:gap-4 md:gap-5 w-full max-w-full">
-                            {/* Thumbnail + post info */}
-                            <div className="flex w-full max-w-full gap-3 sm:gap-4">
-                            <div className="relative hidden h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-muted min-[375px]:block sm:h-20 sm:w-32">
-                              <PostCoverImage
-                                imageUrl={post.imageUrl}
-                                alt=""
-                                sizes="128px"
-                              />
-                            </div>
-                            <div className="flex-1 min-w-0 space-y-1.5 min-[375px]:space-y-2 sm:space-y-2.5 w-full max-w-full overflow-hidden">
-                              {/* Mobile: two rows (title block, then badges). sm+: title left / meta right */}
-                              <div className="flex w-full max-w-full flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-                                <div className="flex w-full min-w-0 items-start gap-0 sm:gap-2 group/drag sm:flex-1">
-                                  <div
-                                    className="mt-0.5 hidden flex-shrink-0 self-start p-1 -ml-1 rounded-full hover:bg-muted/50 transition-colors sm:block"
-                                    title="Drag to reorder"
-                                  >
-                                    <GripVertical className="w-4 h-4 text-muted-foreground/50 group-hover/drag:text-muted-foreground cursor-grab active:cursor-grabbing transition-colors" />
-                                  </div>
-                                  <h3 className="min-w-0 flex-1 font-semibold text-xs min-[375px]:text-sm sm:text-base md:text-lg lg:text-xl break-words leading-snug">
-                                    {post.title}
-                                  </h3>
-                                </div>
-                                <div className="flex w-full shrink-0 items-center justify-start gap-2 sm:w-auto sm:gap-3 sm:pt-0.5">
-                                  <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-                                    <span className="text-[10px] min-[375px]:text-xs sm:text-sm text-muted-foreground font-medium px-1.5 min-[375px]:px-2 py-0.5 rounded bg-muted/50 tabular-nums">
-                                      #{displayOrder + 1}
-                                    </span>
-                                    <PostTypeBadge type={post.type} />
-                                  </div>
-                                </div>
-                              </div>
-                              <p className="text-xs min-[375px]:text-sm md:text-base text-muted-foreground line-clamp-2 sm:line-clamp-3 leading-relaxed break-words">
-                                {post.description}
-                              </p>
-                              <div className="flex flex-wrap items-center gap-1 min-[375px]:gap-1.5 sm:gap-2 text-[10px] min-[375px]:text-xs sm:text-sm text-muted-foreground">
-                                <span className="truncate max-w-[45%] min-[375px]:max-w-none">
-                                  By {post.author || "Unknown"}
-                                </span>
-                                <span className="hidden min-[375px]:inline">
-                                  •
-                                </span>
-                                <span className="truncate max-w-[45%] min-[375px]:max-w-none">
-                                  {formatPostDate(post)}
-                                </span>
-                              </div>
-                            </div>
-                            </div>
-
-                            {/* Row 1: reorder + optional link (full width). Row 2: Edit/Delete when canManagePosts. */}
-                            <div className="flex w-full max-w-full flex-col gap-3 border-t border-border/40 pt-3">
-                              <div
-                                className="grid w-full min-h-[44px] grid-cols-4 gap-2 sm:gap-3 items-stretch"
-                                role="group"
-                                aria-label={
-                                  externalUrl
-                                    ? "Reorder post or open external link"
-                                    : "Reorder post"
-                                }
-                              >
-                                <Button
-                                  variant="outline"
-                                  onClick={() =>
-                                    handleReorder(post._id, "up")
-                                  }
-                                  disabled={
-                                    globalIndex <= 0 ||
-                                    globalIndex === -1 ||
-                                    reorderingPostId !== null
-                                  }
-                                  className="col-span-1 flex h-10 min-h-[44px] w-full min-w-0 shrink-0 items-center justify-center rounded-xl px-0 touch-manipulation sm:h-9 sm:min-h-0 sm:rounded-md"
-                                  title={
-                                    globalIndex <= 0
-                                      ? "Already at top"
-                                      : "Move up"
-                                  }
-                                >
-                                  {reorderingPostId !== null ? (
-                                    <Loader2 className="w-4 h-4 sm:h-5 sm:w-5 animate-spin" />
-                                  ) : (
-                                    <ArrowUp className="w-4 h-4 sm:h-5 sm:w-5" />
-                                  )}
-                                </Button>
-                                <Button
-                                  variant="outline"
-                                  onClick={() =>
-                                    handleReorder(post._id, "down")
-                                  }
-                                  disabled={
-                                    globalIndex >=
-                                      globalOrderSorted.length - 1 ||
-                                    globalIndex === -1 ||
-                                    reorderingPostId !== null
-                                  }
-                                  className="col-span-1 flex h-10 min-h-[44px] w-full min-w-0 shrink-0 items-center justify-center rounded-xl px-0 touch-manipulation sm:h-9 sm:min-h-0 sm:rounded-md"
-                                  title={
-                                    globalIndex >=
-                                    globalOrderSorted.length - 1
-                                      ? "Already at bottom"
-                                      : "Move down"
-                                  }
-                                >
-                                  {reorderingPostId !== null ? (
-                                    <Loader2 className="w-4 h-4 sm:h-5 sm:w-5 animate-spin" />
-                                  ) : (
-                                    <ArrowDown className="w-4 h-4 sm:h-5 sm:w-5" />
-                                  )}
-                                </Button>
-                                {externalUrl ? (
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    asChild
-                                    className="col-span-2 h-10 min-h-0 w-full min-w-0 gap-1.5 rounded-xl px-2 touch-manipulation sm:h-9 sm:rounded-md sm:px-3"
-                                  >
-                                    <a
-                                      href={externalUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      title="Open linked page in a new tab"
-                                      aria-label={`Visit link for ${post.title}`}
-                                      className="flex h-full min-h-0 w-full min-w-0 items-center justify-center gap-1.5 no-underline"
-                                    >
-                                      <ExternalLink
-                                        className="h-4 w-4 shrink-0"
-                                        aria-hidden
-                                      />
-                                      <span className="inline min-[360px]:hidden">
-                                        Link
-                                      </span>
-                                      <span className="hidden min-[360px]:inline">
-                                        Visit link
-                                      </span>
-                                    </a>
-                                  </Button>
-                                ) : (
-                                  <div
-                                    className="col-span-2 min-h-[44px] min-w-0 sm:min-h-9"
-                                    aria-hidden
-                                  />
-                                )}
-                              </div>
-
-                              {canManagePosts ? (
-                                <div className="flex w-full gap-2 border-t border-border/40 pt-3">
-                                  <Button
-                                    variant="ghost"
-                                    onClick={() => setEditPost(post)}
-                                    className="h-11 min-h-[44px] flex-1 gap-2 rounded-xl px-3 touch-manipulation sm:h-10 sm:rounded-md"
-                                    title="Edit post"
-                                  >
-                                    <Edit className="shrink-0 w-4 h-4 sm:h-5 sm:w-5" />
-                                    <span className="text-sm">Edit</span>
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    onClick={() =>
-                                      setDeletePostId(post._id)
-                                    }
-                                    className="h-11 min-h-[44px] flex-1 gap-2 rounded-xl px-3 text-destructive hover:text-destructive/90 hover:bg-destructive/10 touch-manipulation sm:h-10 sm:rounded-md"
-                                    title="Delete post"
-                                  >
-                                    <Trash2 className="shrink-0 w-4 h-4 sm:h-5 sm:w-5" />
-                                    <span className="text-sm">Delete</span>
-                                  </Button>
-                                </div>
-                              ) : null}
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    );
-                    })}
-                  </div>
-                )}
-              </div>
+                        post={post}
+                        position={posts.indexOf(post) + 1}
+                        canMoveUp={index > 0}
+                        canMoveDown={index < visiblePosts.length - 1}
+                        onMove={(to) => {
+                          // Up and down go past the neighbor on screen, which may be
+                          // several places away in the full list.
+                          const target =
+                            to === "top"
+                              ? posts[0]
+                              : visiblePosts[to === "up" ? index - 1 : index + 1];
+                          if (target) moveTo(post._id, target._id);
+                        }}
+                        onEdit={canManagePosts ? () => setEditPost(post) : null}
+                        onDelete={canManagePosts ? () => void handleDelete(post) : null}
+                        isDragDisabled={isReordering}
+                        isRemoving={removingId === post._id}
+                        isEntering={restoredId === post._id}
+                      />
+                    ))}
+                  </ul>
+                </SortableContext>
+              </DndContext>
             )}
+            {canManagePosts ? (
+              <DeletedPosts version={trashVersion} onRestore={restorePost} />
+            ) : null}
           </div>
         </DialogContent>
       </Dialog>
@@ -691,38 +409,6 @@ export function PostManager({
           initialData={editPost}
         />
       )}
-
-      {/* Delete Confirmation Dialog */}
-      <AlertDialog
-        open={!!deletePostId}
-        onOpenChange={(open) => !open && setDeletePostId(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <div className="flex gap-3 items-center mb-2">
-              <div className="p-2 rounded-full bg-destructive/10">
-                <AlertCircle className="w-5 h-5 text-destructive" />
-              </div>
-              <AlertDialogTitle>Delete Post?</AlertDialogTitle>
-            </div>
-            <AlertDialogDescription className="text-base">
-              This action cannot be undone. This will permanently delete the
-              post and remove it from the community.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="flex-col gap-2 sm:flex-row sm:gap-0">
-            <AlertDialogCancel className="w-full sm:w-auto min-h-[44px] sm:min-h-0">
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              className="w-full sm:w-auto bg-destructive text-destructive-foreground hover:bg-destructive/90 min-h-[44px] sm:min-h-0"
-            >
-              Delete Post
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

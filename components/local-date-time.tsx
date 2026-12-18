@@ -59,14 +59,14 @@ export function LocalTimeZoneLabel({ className }: { className?: string }) {
   return <span className={cn(className)}>{label}</span>;
 }
 
-/** Date-order hint for a When column, e.g. "MM/DD/YYYY · PST". */
+/** Date-order hint for a When column, e.g. "MM/DD/YYYY, PST". */
 export function LocalWhenHint({ className }: { className?: string }) {
   const [label, setLabel] = useState<string | null>(null);
 
   useEffect(() => {
     const pattern = localNumericDatePattern();
     const zone = localTimeZoneName();
-    setLabel(zone ? `${pattern} · ${zone}` : pattern);
+    setLabel(zone ? `${pattern}, ${zone}` : pattern);
   }, []);
 
   if (!label) return null;

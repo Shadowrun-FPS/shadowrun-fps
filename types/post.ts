@@ -23,9 +23,32 @@ export interface Post {
   date: string;
   /** Calendar day (`YYYY-MM-DD`) readers see. Legacy posts hold a full ISO timestamp. */
   datePublished: string;
+  /** Exact start of an event (ISO instant). Absent when the post only has a day. */
+  startsAt?: string;
   published: boolean;
   order: number;
   updatedAt?: string;
+}
+
+/** The last thing an admin did to a post. */
+export interface PostChange {
+  action: "edited" | "moved" | "restored";
+  name: string;
+  /** ISO timestamp. */
+  at: string;
+}
+
+/** A post as the manager sees it. Who changed it is not sent to visitors. */
+export interface ManagedPost extends Post {
+  lastChange?: PostChange;
+}
+
+/** A post in the trash. It stays stored until someone removes it for good. */
+export interface DeletedPost extends Post {
+  /** ISO timestamp of the deletion. */
+  deletedAt: string;
+  /** Empty for posts deleted before names were recorded. */
+  deletedByName: string;
 }
 
 /** Values the composer submits when creating or editing a post. */
@@ -36,6 +59,8 @@ export interface PostFormValues {
   type: PostType;
   link: string;
   author: string;
+  /** Event start as `HH:mm` in the editor's time zone. Empty for no set time. */
+  startTime: string;
 }
 
 /** An image already in the media bucket that a post can reuse. */

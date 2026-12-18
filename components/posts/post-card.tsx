@@ -2,9 +2,10 @@
 
 import { ExternalLink } from "lucide-react";
 import { memo } from "react";
+import { AddToCalendar } from "@/components/posts/add-to-calendar";
 import { PostCoverImage } from "@/components/posts/post-cover-image";
+import { PostDateLabel } from "@/components/posts/post-date-label";
 import { PostTypeBadge } from "@/components/posts/post-type-badge";
-import { formatPostDate } from "@/lib/post-date";
 import { cn } from "@/lib/utils";
 import type { Post } from "@/types";
 
@@ -80,12 +81,10 @@ function PostCardComponent({
               </span>
             ) : null}
           </div>
-          <span
+          <PostDateLabel
+            post={post}
             className="inline-block rounded-md bg-black/50 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm sm:text-xs"
-            suppressHydrationWarning
-          >
-            {formatPostDate(post)}
-          </span>
+          />
         </div>
       </div>
 
@@ -128,6 +127,11 @@ function PostCardComponent({
           >
             {post.description}
           </p>
+        ) : null}
+
+        {/* Above the card-wide title link, so it can be pressed on its own. */}
+        {upcoming ? (
+          <AddToCalendar post={post} className="relative z-10 self-start" />
         ) : null}
 
         <div className="mt-auto flex items-center justify-between gap-3 pt-1 text-xs text-muted-foreground sm:text-sm">

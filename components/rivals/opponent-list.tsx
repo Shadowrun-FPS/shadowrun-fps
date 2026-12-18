@@ -341,8 +341,8 @@ function OpponentCard({
         <div className="min-w-0 flex-1 space-y-1">
           <PlayerIdentity name={opponent?.name ?? "Unknown"} tier={opponent?.tier} />
           <p className="text-sm text-muted-foreground">
-            {summary.lifetime.meetings} {summary.lifetime.meetings === 1 ? "meeting" : "meetings"} ·
-            Streak {streakLabel(summary.streak)}
+            {summary.lifetime.meetings} {summary.lifetime.meetings === 1 ? "meeting" : "meetings"}, streak{" "}
+            {streakLabel(summary.streak)}
           </p>
         </div>
         <p className="text-lg font-semibold tabular-nums">
