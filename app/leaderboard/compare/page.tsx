@@ -64,7 +64,15 @@ export async function generateMetadata({
       names = namesFor(data, query.playerIds, ladder);
       if (names.length >= 2) {
         sharePath = compareHref({ ...emptyCompareQuery(), playerIds: query.playerIds }, ladder, sizeLabel);
-        cardPath = `/api/og/compare?${new URLSearchParams({ players: query.playerIds.join(","), ladder })}`;
+        // The card applies the same size and filters as the linked view.
+        const cardQuery = new URLSearchParams({ players: query.playerIds.join(",") });
+        for (const [key, value] of Object.entries(params)) {
+          const text = first(value);
+          if (key !== "players" && ["roster", "ladder", "window", "map", "mode", "scope"].includes(key) && text) {
+            cardQuery.set(key, text);
+          }
+        }
+        cardPath = `/api/og/compare?${cardQuery}`;
       }
     }
   } catch (error) {

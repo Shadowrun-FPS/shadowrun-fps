@@ -8,6 +8,7 @@ import { ladderRoster, parseRankedLadder } from "@/lib/ranked-ladder";
 import { DEFAULT_ROSTER_LABEL, ladderForRoster } from "@/lib/roster-size";
 import { PLAYER_ID_PATTERN } from "@/lib/rivals/config";
 import { parsePairParam } from "@/lib/rivals/pairs";
+import { ogImages } from "@/lib/og-images";
 import { safeLog } from "@/lib/security";
 import type { LeaderboardPayload } from "@/types";
 import { jsonLd } from "@/lib/json-ld";
@@ -74,6 +75,17 @@ export async function generateMetadata({
   const sharePath =
     parsed && viewer && parsed.playerIds.includes(viewer) ? `${canonical}?player=${viewer}` : canonical;
 
+  // The card counts the same matches as the linked view, so it gets the same size.
+  const cardQuery = new URLSearchParams(parsed ? { pair: parsed.key } : {});
+  for (const key of ["roster", "ladder"] as const) {
+    const value = query[key];
+    const text = Array.isArray(value) ? value[0] : value;
+    if (text) cardQuery.set(key, text);
+  }
+  const images = named
+    ? [{ url: `${SITE_URL}/api/og/rivals?${cardQuery}`, width: 1200, height: 630, alt: `${title} head to head` }]
+    : ogImages("leaderboard");
+
   return {
     title: { absolute: brandedTitle },
     description,
@@ -88,11 +100,13 @@ export async function generateMetadata({
       siteName: "Shadowrun FPS",
       locale: "en_US",
       type: "website",
+      images,
     },
     twitter: {
       card: "summary_large_image",
       title: brandedTitle,
       description,
+      images,
       creator: "@ShadowrunFPS",
     },
   };

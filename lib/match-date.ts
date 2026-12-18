@@ -59,6 +59,22 @@ export function formatMatchDateTime(isoTimestamp: string): string {
   return `${dateFormatter.format(date)}, ${time}`;
 }
 
+const zoneFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: MATCH_TIME_ZONE,
+  timeZoneName: "short",
+});
+
+/**
+ * The match time with its zone, such as "Nov 8, 2026, 9:30 PM PST", for places
+ * that cannot use the reader's own clock: social cards and descriptions.
+ */
+export function formatMatchDateTimeWithZone(isoTimestamp: string): string {
+  const zone = zoneFormatter
+    .formatToParts(new Date(isoTimestamp))
+    .find((part) => part.type === "timeZoneName")?.value;
+  return [formatMatchDateTime(isoTimestamp), zone].filter(Boolean).join(" ");
+}
+
 /**
  * Formats a timestamp in the visitor's local timezone, e.g.
  * "Nov 23, 2026, 7:30 PM EST". Call from the client after mount so SSR

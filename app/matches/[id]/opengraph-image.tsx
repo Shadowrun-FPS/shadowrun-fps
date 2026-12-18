@@ -26,8 +26,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   return matchCard({
     mapImage: art ? `${path.basename(art, path.extname(art))}.jpg` : null,
     title: summary.maps,
-    detail: `Ranked ${summary.kind}, ${summary.day}`,
-    lineage: summary.lineage,
-    rna: summary.rna,
+    kind: `Ranked ${summary.kind}`,
+    when: summary.when,
+    teams: summary.teams,
   });
 }
