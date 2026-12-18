@@ -5,11 +5,11 @@ import { ChevronLeft } from "lucide-react";
 
 import { EloChange } from "@/components/leaderboard/elo-change";
 import { LadderCards } from "@/components/leaderboard/ladder-cards";
-import { MatchResults } from "@/components/leaderboard/match-results";
 import { RaceMark } from "@/components/leaderboard/race-mark";
 import { RankTierMark } from "@/components/leaderboard/rank-tier-mark";
 import { CareerStats } from "@/components/players/career-stats";
 import { PlayerActionButtons } from "@/components/players/player-action-buttons";
+import { PlayerMatchView } from "@/components/players/player-match-view";
 import { RacePicker } from "@/components/players/race-picker";
 import { Button } from "@/components/ui/button";
 import { LocalDateTime } from "@/components/local-date-time";
@@ -184,13 +184,10 @@ export const PlayerStats = memo(function PlayerStats({
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             Back
           </Button>
-          <h2 className="text-xl font-semibold tracking-tight">{selectedMatch.map}</h2>
-          <p className="text-sm text-muted-foreground">
-            {selectedMatch.mode} on <LocalDateTime iso={selectedMatch.finishedAt} />
-          </p>
-          <MatchResults
+          <PlayerMatchView
+            key={selectedMatch.id}
             match={selectedMatch}
-            focusedPlayerId={player.id}
+            playerId={player.id}
             playerById={selectedMatchStandings}
             playerPaths={playerPaths}
           />

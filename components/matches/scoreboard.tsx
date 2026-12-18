@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 import localFont from "next/font/local";
 
 import { useFlipList } from "@/hooks/use-flip-list";
@@ -30,6 +30,27 @@ interface ScoreboardProps {
   game: RankedMatchGame;
   onSelectPlayer?: (playerId: string) => void;
   selectablePlayerIds?: ReadonlySet<string>;
+  /** Highlights this player's row. */
+  focusedPlayerId?: string;
+  /** Makes names links, keyed by player id. The highlighted player is not linked. */
+  playerPaths?: Readonly<Record<string, string>>;
+  /** Shows each player's Elo change beside their name. The game itself does not. */
+  showEloChange?: boolean;
+}
+
+/**
+ * Widths for a narrow scoreboard, where the name and three stats fill the screen
+ * and any further stats are a sideways scroll away.
+ */
+function narrowWidths(statCount: number): CSSProperties {
+  const name = 46;
+  const stat = 18;
+  const table = name + stat * statCount;
+  return {
+    "--narrow-table": `${table}%`,
+    "--narrow-who": `${(name / table) * 100}%`,
+    "--narrow-stat": `${(stat / table) * 100}%`,
+  } as CSSProperties;
 }
 
 interface ColumnSort {
@@ -101,6 +122,9 @@ export const Scoreboard = memo(function Scoreboard({
   game,
   onSelectPlayer,
   selectablePlayerIds,
+  focusedPlayerId,
+  playerPaths,
+  showEloChange = false,
 }: ScoreboardProps) {
   const [viewIndex, setViewIndex] = useState(0);
   const [sort, setSort] = useState<ColumnSort | null>(null);
@@ -227,22 +251,21 @@ export const Scoreboard = memo(function Scoreboard({
           tabIndex={0}
           aria-label="Player statistics"
         >
-          <table ref={tableRef}>
+          <table ref={tableRef} style={narrowWidths(columns.filter(Boolean).length)}>
             <caption className="sr-only">
               {game.mapName}, {view.title}
             </caption>
             <colgroup>
               <col className="scoreboard-who" />
-              <col />
-              <col />
-              <col />
-              <col />
-              <col />
+              {columns.map((column, index) => (
+                <col key={index} className={column ? "scoreboard-stat" : "scoreboard-slot"} />
+              ))}
             </colgroup>
             <thead>
               <tr>
                 <ScoreboardSortHeader
                   label="Player"
+                  unit={showEloChange ? "Elo change" : undefined}
                   sortKey="player"
                   sort={sort}
                   align="left"
@@ -266,10 +289,20 @@ export const Scoreboard = memo(function Scoreboard({
             </thead>
             <tbody>
               {(sortedPlayers ?? teams.flatMap((team) => team.players)).map((player) => (
-                <tr key={player.id} data-flip-id={player.id} data-team={player.team}>
+                <tr
+                  key={player.id}
+                  data-flip-id={player.id}
+                  data-team={player.team}
+                  data-focused={player.id === focusedPlayerId || undefined}
+                >
                   <th scope="row">
                     <ScoreboardPlayerName
                       player={player}
+                      focused={player.id === focusedPlayerId}
+                      href={
+                        player.id === focusedPlayerId ? undefined : playerPaths?.[player.id]
+                      }
+                      showEloChange={showEloChange}
                       onSelectPlayer={
                         selectablePlayerIds?.has(player.id) ? onSelectPlayer : undefined
                       }

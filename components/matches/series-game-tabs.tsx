@@ -1,10 +1,11 @@
 "use client";
 
-import { memo, useState } from "react";
+import { memo, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 import type { RankedMatchSeries } from "@/types";
 
+import { MapBanner } from "./map-banner";
 import { Scoreboard } from "./scoreboard";
 
 interface SeriesGameTabsProps {
@@ -12,6 +13,15 @@ interface SeriesGameTabsProps {
   initialGameId?: string | null;
   onSelectPlayer?: (playerId: string) => void;
   selectablePlayerIds?: ReadonlySet<string>;
+  /** The player whose page this is. Their row is highlighted. */
+  focusedPlayerId?: string;
+  /** Makes names links, keyed by player id. */
+  playerPaths?: Readonly<Record<string, string>>;
+  showEloChange?: boolean;
+  /** Puts a picture of the game's map above its scoreboard. */
+  showMapBanner?: boolean;
+  /** Shown in that banner, under the date. */
+  bannerDetails?: ReactNode;
 }
 
 /** Game switcher for a best-of-three series. A single game skips the tabs. */
@@ -20,6 +30,11 @@ export const SeriesGameTabs = memo(function SeriesGameTabs({
   initialGameId,
   onSelectPlayer,
   selectablePlayerIds,
+  focusedPlayerId,
+  playerPaths,
+  showEloChange,
+  showMapBanner = false,
+  bannerDetails,
 }: SeriesGameTabsProps) {
   const initialIndex = Math.max(
     0,
@@ -32,14 +47,31 @@ export const SeriesGameTabs = memo(function SeriesGameTabs({
 
   if (!activeGame) return null;
 
-  if (series.games.length < 2) {
-    return (
+  const gameView = (
+    <>
+      {showMapBanner ? (
+        <MapBanner
+          mapName={activeGame.mapName}
+          image={activeGame.mapImage}
+          mode={activeGame.mode}
+          finishedAt={activeGame.finishedAt}
+        >
+          {bannerDetails}
+        </MapBanner>
+      ) : null}
       <Scoreboard
         game={activeGame}
         onSelectPlayer={onSelectPlayer}
         selectablePlayerIds={selectablePlayerIds}
+        focusedPlayerId={focusedPlayerId}
+        playerPaths={playerPaths}
+        showEloChange={showEloChange}
       />
-    );
+    </>
+  );
+
+  if (series.games.length < 2) {
+    return <div className="space-y-3">{gameView}</div>;
   }
 
   return (
@@ -83,17 +115,14 @@ export const SeriesGameTabs = memo(function SeriesGameTabs({
       <div
         key={activeGame.id}
         className={cn(
+          "space-y-3",
           direction &&
             "animate-in fade-in duration-300 motion-reduce:animate-none",
           direction === "next" && "slide-in-from-right-6",
           direction === "prev" && "slide-in-from-left-6",
         )}
       >
-        <Scoreboard
-          game={activeGame}
-          onSelectPlayer={onSelectPlayer}
-          selectablePlayerIds={selectablePlayerIds}
-        />
+        {gameView}
       </div>
     </div>
   );
