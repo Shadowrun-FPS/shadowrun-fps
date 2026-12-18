@@ -4,6 +4,7 @@ import { memo } from "react";
 
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
 import { namesMatch } from "@/lib/leaderboard-stats";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 import { cn } from "@/lib/utils";
 import type {
   LeaderboardHighlight,
@@ -86,7 +87,7 @@ export const LeaderboardPodium = memo(function LeaderboardPodium({
             : "No career highlights yet."}
         </p>
       ) : (
-        <ol className="grid grid-cols-1 items-stretch gap-2 md:grid-cols-3">
+        <ol className="flex snap-x snap-mandatory items-stretch gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:grid md:grid-cols-3 md:overflow-visible md:pb-0 [&::-webkit-scrollbar]:hidden">
           {highlights.map((highlight) => {
             const isHighlighted = namesMatch(
               highlight.player.name,
@@ -94,7 +95,10 @@ export const LeaderboardPodium = memo(function LeaderboardPodium({
             );
 
             return (
-              <li key={`${scope}-${highlight.id}`} className="min-w-0">
+              <li
+                key={`${scope}-${highlight.id}`}
+                className="w-[78%] min-w-0 shrink-0 snap-start sm:w-[45%] md:w-auto"
+              >
                 <button
                   type="button"
                   onClick={() => onSelectPlayer(highlight.player.id)}
@@ -138,7 +142,7 @@ export const LeaderboardPodium = memo(function LeaderboardPodium({
                           "ml-auto",
                       )}
                     >
-                      {highlight.value}
+                      <AnimatedNumber value={highlight.value} />
                     </span>
                     {highlight.id !== "most_improved" &&
                     highlight.id !== "peak_elo" &&

@@ -12,6 +12,26 @@ import type {
   RankedTeamId,
 } from "@/types";
 
+/** A player's most-played race and the side they last played it on. */
+export interface MainRace {
+  race: RankedRace;
+  team: RankedTeamId;
+}
+
+/**
+ * Most-played race for a leaderboard row, or null until the export records race.
+ * `matches` must already be newest first.
+ */
+export function mainRaceFor(
+  player: LeaderboardPlayer,
+  matches: readonly LeaderboardMatch[],
+): MainRace | null {
+  if (player.mapsWithKnownRace <= 0) return null;
+  const race = racesByMaps(player.raceMaps)[0];
+  if (!race || player.raceMaps[race] <= 0) return null;
+  return { race, team: portraitTeam(matches, player.id, race, player.raceMaps) };
+}
+
 /** Local faction headshot. Team 0 is RNA and team 1 is Lineage. */
 export function racePortraitSrc(race: RankedRace, team: RankedTeamId): string {
   const side = team === 0 ? "rna" : "lineage";

@@ -1,13 +1,20 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { MatchesBrowser } from "@/components/matches/matches-browser";
+import { MatchListSkeleton } from "@/components/ui/page-skeletons";
+import { summarizeMatches } from "@/lib/match-list";
 import { safeLog } from "@/lib/security";
-import type { LeaderboardPayload, RankedMatchesPayload } from "@/types";
+import type {
+  LeaderboardPayload,
+  RankedMatchesPayload,
+  RankedMatchListPayload,
+  RankedMatchSeries,
+} from "@/types";
 
 interface MatchesClientProps {
-  initialData: RankedMatchesPayload | null;
+  initialData: RankedMatchListPayload | null;
   initialLeaderboard: LeaderboardPayload | null;
 }
 
@@ -27,30 +34,47 @@ async function fetchLeaderboard(): Promise<LeaderboardPayload> {
   return response.json() as Promise<LeaderboardPayload>;
 }
 
-function MatchesLoading() {
-  return (
-    <div className="space-y-3" aria-busy="true">
-      <div className="h-10 animate-pulse rounded-lg bg-muted/50" />
-      {[1, 2, 3].map((placeholder) => (
-        <div
-          key={placeholder}
-          className="h-24 animate-pulse rounded-xl bg-muted/40"
-        />
-      ))}
-    </div>
-  );
-}
-
 export default function MatchesClient({
   initialData,
   initialLeaderboard,
 }: MatchesClientProps) {
-  const [data, setData] = useState<RankedMatchesPayload | null>(initialData);
+  // Only fade content in when it replaces a skeleton, not on server-rendered loads.
+  const cameFromSkeleton = useRef(initialData === null);
+  const [data, setData] = useState<RankedMatchListPayload | null>(initialData);
+  // Filled when the browser has fetched every match itself, so that opening a
+  // card does not fetch it again, or show an older copy than the list.
+  const [fullSeries, setFullSeries] = useState<ReadonlyMap<string, RankedMatchSeries>>(
+    () => new Map(),
+  );
+
+  const applyMatches = useCallback((payload: RankedMatchesPayload) => {
+    setData(summarizeMatches(payload));
+    setFullSeries(new Map(payload.series.map((series) => [series.id, series])));
+  }, []);
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(
     initialLeaderboard,
   );
   const [hasError, setHasError] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // The page ships players without match history. It is fetched the first time
+  // a player sheet needs it.
+  const [history, setHistory] = useState<LeaderboardPayload | null>(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
+  const historyRequested = useRef(false);
+
+  const loadHistory = useCallback(() => {
+    if (historyRequested.current) return;
+    historyRequested.current = true;
+    setHistoryFailed(false);
+    fetchLeaderboard()
+      .then(setHistory)
+      .catch((error) => {
+        safeLog.error("Match history failed to load:", error);
+        historyRequested.current = false;
+        setHistoryFailed(true);
+      });
+  }, []);
 
   useEffect(() => {
     if (initialData !== null) return;
@@ -59,7 +83,7 @@ export default function MatchesClient({
     fetchMatches()
       .then((payload) => {
         if (!isCancelled) {
-          setData(payload);
+          applyMatches(payload);
           setHasError(false);
         }
       })
@@ -71,7 +95,7 @@ export default function MatchesClient({
     return () => {
       isCancelled = true;
     };
-  }, [initialData]);
+  }, [applyMatches, initialData]);
 
   const refresh = useCallback(() => {
     setIsRefreshing(true);
@@ -83,8 +107,13 @@ export default function MatchesClient({
       }),
     ])
       .then(([payload, roster]) => {
-        setData(payload);
-        if (roster) setLeaderboard(roster);
+        applyMatches(payload);
+        if (roster) {
+          setLeaderboard(roster);
+          setHistory(roster);
+          historyRequested.current = true;
+          setHistoryFailed(false);
+        }
         setHasError(false);
       })
       .catch((error) => {
@@ -94,7 +123,7 @@ export default function MatchesClient({
       .finally(() => {
         setIsRefreshing(false);
       });
-  }, []);
+  }, [applyMatches]);
 
   if (!data) {
     if (hasError) {
@@ -112,18 +141,24 @@ export default function MatchesClient({
       );
     }
 
-    return <MatchesLoading />;
+    return <MatchListSkeleton />;
   }
 
   return (
-    <Suspense fallback={<MatchesLoading />}>
+    <div className={cameFromSkeleton.current ? "animate-in fade-in duration-300" : undefined}>
+    <Suspense fallback={<MatchListSkeleton />}>
       <MatchesBrowser
         seriesList={data.series}
+        fullSeries={fullSeries}
         updatedAt={data.updatedAt}
         leaderboard={leaderboard}
+        history={history}
+        historyFailed={historyFailed}
+        onNeedHistory={loadHistory}
         onRefresh={refresh}
         isRefreshing={isRefreshing}
       />
     </Suspense>
+    </div>
   );
 }

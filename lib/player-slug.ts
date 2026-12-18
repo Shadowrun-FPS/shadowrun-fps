@@ -1,6 +1,6 @@
 import { PLAYER_ID_PATTERN } from "@/lib/rivals/config";
 import { uniquePlayerByNames } from "@/lib/rivals/identity";
-import type { LeaderboardPayload } from "@/types";
+import type { LeaderboardPayload, RankedLadderId } from "@/types";
 
 const SLUG_SUFFIX_LENGTH = 6;
 
@@ -113,6 +113,33 @@ export function playerStatsPath(slug: string): string {
 }
 
 /**
+ * The ranked player a signed-in person is, by Discord name.
+ * The name must match exactly one player who has at least one recorded match.
+ * `ladder` is the first board the player appears on, so links can open the right one.
+ */
+export function rankedPlayerMatch(
+  payload: LeaderboardPayload,
+  names: ReadonlyArray<string | null | undefined>,
+): { id: string; ladder: RankedLadderId } | null {
+  const played: Array<SlugPlayer & { ladder: RankedLadderId }> = [];
+  const seen = new Set<string>();
+  const boards = [
+    ["team", payload.ladders.team],
+    ["2v2", payload.ladders["2v2"]],
+  ] as const;
+  for (const [ladder, board] of boards) {
+    for (const player of [...board.players, ...board.unlistedPlayers]) {
+      const id = player.id.toLowerCase();
+      if (player.matches < 1 || seen.has(id)) continue;
+      seen.add(id);
+      played.push({ id, name: player.name, ladder });
+    }
+  }
+  const match = uniquePlayerByNames(played, names);
+  return match ? { id: match.id, ladder: match.ladder } : null;
+}
+
+/**
  * Profile path for a signed-in person.
  * The Discord name must match exactly one player who has at least one recorded match.
  */
@@ -120,17 +147,7 @@ export function rankedProfileHref(
   payload: LeaderboardPayload,
   names: ReadonlyArray<string | null | undefined>,
 ): string | null {
-  const played: SlugPlayer[] = [];
-  const seen = new Set<string>();
-  for (const board of [payload.ladders.team, payload.ladders["2v2"]]) {
-    for (const player of [...board.players, ...board.unlistedPlayers]) {
-      const id = player.id.toLowerCase();
-      if (player.matches < 1 || seen.has(id)) continue;
-      seen.add(id);
-      played.push({ id, name: player.name });
-    }
-  }
-  const match = uniquePlayerByNames(played, names);
+  const match = rankedPlayerMatch(payload, names);
   if (!match) return null;
   const slug = playerDirectory(payload).byId.get(match.id);
   return slug ? playerStatsPath(slug) : null;

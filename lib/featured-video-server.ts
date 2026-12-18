@@ -7,6 +7,7 @@ const defaultSettings: FeaturedVideoSettings = {
   youtubeUrl: "",
   twitchChannel: "",
   title: "",
+  moreUrl: "",
   lastUpdated: null,
 };
 
@@ -40,6 +41,7 @@ export async function fetchFeaturedVideoSettingsServer(): Promise<FeaturedVideoS
       youtubeUrl: raw.youtubeUrl ?? "",
       twitchChannel: raw.twitchChannel ?? "",
       title: raw.title ?? "",
+      moreUrl: raw.moreUrl ?? "",
       lastUpdated,
     };
   } catch {

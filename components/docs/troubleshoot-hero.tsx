@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Download, MessageCircle } from "lucide-react";
+import { Download, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import { DISCORD_SERVER_HREF as DISCORD_HREF } from "@/lib/community-links";
@@ -9,9 +9,6 @@ export function TroubleshootPageHero() {
     <div className="w-full border-b border-border/40 pb-6 pt-2 sm:pb-8 sm:pt-0">
       <div className="w-full space-y-4 sm:space-y-5">
         <div className="space-y-2 sm:space-y-3">
-          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-            Support
-          </p>
           <h2 className="text-3xl font-bold tracking-tight sm:text-4xl md:text-[2.5rem] md:leading-tight">
             Troubleshooting
           </h2>
@@ -26,7 +23,6 @@ export function TroubleshootPageHero() {
           <Button variant="default" size="default" asChild className="w-full sm:w-auto">
             <a href="#errors" className="gap-2">
               Common errors
-              <ChevronRight className="h-4 w-4 opacity-80" aria-hidden />
             </a>
           </Button>
           <Button variant="outline" size="default" asChild className="w-full sm:w-auto">

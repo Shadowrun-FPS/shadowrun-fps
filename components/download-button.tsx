@@ -1,29 +1,75 @@
 "use client";
 
+import type { MouseEventHandler } from "react";
 import Link from "next/link";
 import { Download } from "lucide-react";
 
-// Feature flag check
-const ENABLE_DOWNLOAD_PAGE =
-  process.env.NEXT_PUBLIC_ENABLE_DOWNLOAD_PAGE === "true";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-export default function DownloadButton() {
-  const downloadEnabled = ENABLE_DOWNLOAD_PAGE;
-  const href = "/download";
-  const buttonText = downloadEnabled ? "Download Launcher" : "PC Install Guide";
+interface DownloadButtonProps {
+  /** Defaults to the launcher page. Paths inside the site use client navigation. */
+  href?: string;
+  /** Text next to the icon. */
+  label?: string;
+  ariaLabel?: string;
+  /** Nav bar uses `sm`, the hero and bento card use `lg`. */
+  size?: "sm" | "default" | "lg";
+  ariaCurrent?: "page";
+  className?: string;
+  onClick?: MouseEventHandler<HTMLAnchorElement>;
+}
 
+/**
+ * Every Download button on the site. Shape and hover live in the `download`
+ * Button variant, so callers only choose size and width.
+ */
+export function DownloadButton({
+  href = "/download",
+  label = "Download",
+  ariaLabel,
+  size = "lg",
+  ariaCurrent,
+  className,
+  onClick,
+}: DownloadButtonProps) {
+  const content = (
+    <>
+      <Download aria-hidden="true" />
+      {label}
+    </>
+  );
   return (
-    <Link
-      href={href}
-      className="group flex overflow-hidden relative items-center justify-center w-full px-6 py-3 text-lg font-medium rounded-lg transition-all bg-primary hover:bg-primary/90"
-      aria-label={downloadEnabled ? "Download Shadowrun FPS launcher" : "Go to PC installation guide"}
+    <Button
+      asChild
+      variant="download"
+      size={size}
+      className={cn(size === "lg" && "h-12 px-8 text-base", className)}
     >
-      <span className="flex relative z-10 items-center text-primary-foreground underline-offset-4 decoration-transparent transition-[text-decoration-color] group-hover:underline group-hover:decoration-primary-foreground/80">
-        <Download className="mr-2 w-5 h-5" />
-        {buttonText}
-      </span>
-      <div className="absolute inset-0 bg-gradient-to-r transition-transform duration-300 -z-10 from-primary to-primary/90 group-hover:scale-110" />
-      <div className="absolute inset-0 z-0 bg-gradient-to-r from-transparent via-white/10 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-500" />
-    </Link>
+      {href.startsWith("/") ? (
+        <Link href={href} aria-label={ariaLabel} aria-current={ariaCurrent} onClick={onClick}>
+          {content}
+        </Link>
+      ) : (
+        <a href={href} aria-label={ariaLabel} onClick={onClick}>
+          {content}
+        </a>
+      )}
+    </Button>
+  );
+}
+
+const ENABLE_DOWNLOAD_PAGE = process.env.NEXT_PUBLIC_ENABLE_DOWNLOAD_PAGE === "true";
+
+/** Home hero and bento card: the full-width launcher button, or the install guide when downloads are off. */
+export default function HeroDownloadButton() {
+  return (
+    <DownloadButton
+      label={ENABLE_DOWNLOAD_PAGE ? "Download launcher" : "PC install guide"}
+      ariaLabel={
+        ENABLE_DOWNLOAD_PAGE ? "Download Shadowrun FPS launcher" : "Go to PC installation guide"
+      }
+      className="w-full"
+    />
   );
 }

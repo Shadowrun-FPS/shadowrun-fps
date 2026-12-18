@@ -1,9 +1,11 @@
 "use client";
 
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import localFont from "next/font/local";
 
+import { useFlipList } from "@/hooks/use-flip-list";
 import { RANKED_TEAM_LABELS } from "@/lib/leaderboard-stats";
+import { cn } from "@/lib/utils";
 import {
   SCOREBOARD_VIEWS,
   bonusTotal,
@@ -102,6 +104,7 @@ export const Scoreboard = memo(function Scoreboard({
 }: ScoreboardProps) {
   const [viewIndex, setViewIndex] = useState(0);
   const [sort, setSort] = useState<ColumnSort | null>(null);
+  const [direction, setDirection] = useState<"next" | "prev" | null>(null);
   const view = SCOREBOARD_VIEWS[viewIndex] ?? SCOREBOARD_VIEWS[0];
   const columns = useMemo(() => scoreboardColumns(view, false), [view]);
   const hasScoreboard = game.players.some(playerHasScoreboard);
@@ -124,16 +127,48 @@ export const Scoreboard = memo(function Scoreboard({
     );
   }, [columns, game.players, sort]);
 
-  const showView = useCallback((index: number) => {
+  const tableRef = useFlipList<HTMLTableElement>(
+    `${view.id}:${(sortedPlayers ?? []).map((player) => player.id).join(",")}`,
+    260,
+  );
+
+  const showView = useCallback((index: number, dir?: "next" | "prev") => {
+    setDirection(dir ?? (index > viewIndex ? "next" : "prev"));
     setViewIndex(index);
     setSort(null);
-  }, []);
+  }, [viewIndex]);
 
   const stepView = useCallback(
     (delta: number) => {
-      showView((viewIndex + delta + SCOREBOARD_VIEWS.length) % SCOREBOARD_VIEWS.length);
+      showView(
+        (viewIndex + delta + SCOREBOARD_VIEWS.length) % SCOREBOARD_VIEWS.length,
+        delta > 0 ? "next" : "prev",
+      );
     },
     [showView, viewIndex],
+  );
+
+  // Horizontal swipe on touch devices steps through the stat views, unless
+  // the table itself needs to scroll sideways.
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = useCallback((event: React.TouchEvent<HTMLElement>) => {
+    const touch = event.touches[0];
+    swipeStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+  }, []);
+  const onTouchEnd = useCallback(
+    (event: React.TouchEvent<HTMLElement>) => {
+      const start = swipeStart.current;
+      swipeStart.current = null;
+      const touch = event.changedTouches[0];
+      if (!start || !touch) return;
+      const list = (event.currentTarget as HTMLElement).querySelector(".scoreboard-list");
+      if (list && list.scrollWidth > list.clientWidth + 1) return;
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      stepView(dx < 0 ? 1 : -1);
+    },
+    [stepView],
   );
 
   const toggleSort = useCallback((key: string) => {
@@ -149,6 +184,8 @@ export const Scoreboard = memo(function Scoreboard({
     <section
       className={`scoreboard-stage ${scoreboardFont.variable}`}
       aria-label="In-game scoreboard"
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
     >
       <div className="scoreboard-chrome">
         <header className="scoreboard-game-header">
@@ -178,8 +215,19 @@ export const Scoreboard = memo(function Scoreboard({
         </div>
       </div>
       {hasScoreboard ? (
-        <div className="scoreboard-list" tabIndex={0} aria-label="Player statistics">
-          <table>
+        <div
+          key={view.id}
+          className={cn(
+            "scoreboard-list",
+            direction &&
+              "animate-in fade-in duration-200 motion-reduce:animate-none",
+            direction === "next" && "slide-in-from-right-4",
+            direction === "prev" && "slide-in-from-left-4",
+          )}
+          tabIndex={0}
+          aria-label="Player statistics"
+        >
+          <table ref={tableRef}>
             <caption className="sr-only">
               {game.mapName}, {view.title}
             </caption>
@@ -218,7 +266,7 @@ export const Scoreboard = memo(function Scoreboard({
             </thead>
             <tbody>
               {(sortedPlayers ?? teams.flatMap((team) => team.players)).map((player) => (
-                <tr key={player.id} data-team={player.team}>
+                <tr key={player.id} data-flip-id={player.id} data-team={player.team}>
                   <th scope="row">
                     <ScoreboardPlayerName
                       player={player}

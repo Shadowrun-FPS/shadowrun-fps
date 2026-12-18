@@ -112,3 +112,19 @@ export interface MatchMapOption {
   name: string;
   image: string | null;
 }
+
+/** A game as the match list needs it: the card header and filters, no scoreboard. */
+export type RankedMatchGameSummary = Omit<RankedMatchGame, "players">;
+
+/** One row of the match list. The full series loads when its card is opened. */
+export interface RankedMatchSeriesSummary
+  extends Omit<RankedMatchSeries, "games" | "roster"> {
+  games: RankedMatchGameSummary[];
+  /** Everyone on any scoreboard in the series, for the player search. */
+  playerNames: string[];
+}
+
+export interface RankedMatchListPayload
+  extends Omit<RankedMatchesPayload, "series"> {
+  series: RankedMatchSeriesSummary[];
+}

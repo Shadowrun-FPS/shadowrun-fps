@@ -53,6 +53,12 @@ export interface LeaderboardPlayer {
    * Rounds are the sum of map round totals, not a series score.
    */
   avgBonusPerRound: number | null;
+  /**
+   * Profile picture (https URL) from the ranked export.
+   * Undefined while the export sends no avatars, so the UI keeps the tier mark alone.
+   * Null once avatars exist but this player has none; the UI draws an initials fallback.
+   */
+  avatarUrl?: string | null;
   /** Maps played on each race. Zero until the export records race. */
   raceMaps: RaceMapCounts;
   /** Maps whose race was known. Race counts stay hidden at 0. */

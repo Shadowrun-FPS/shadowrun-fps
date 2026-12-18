@@ -3,12 +3,14 @@ import { notFound, redirect } from "next/navigation";
 
 import { PlayerStats } from "@/components/players/player-stats";
 import { getLeaderboard } from "@/lib/leaderboard";
+import { payloadForPlayer } from "@/lib/leaderboard-slices";
 import { ogImages } from "@/lib/og-images";
 import { findLadderProfile } from "@/lib/player-sheet";
 import { lookupPlayer } from "@/lib/player-slug";
 import { safeLog } from "@/lib/security";
 import { formatElo } from "@/lib/leaderboard-stats";
 import type { LeaderboardPayload, LeaderboardPlayer, RankedLadderId } from "@/types";
+import { jsonLd } from "@/lib/json-ld";
 
 export const revalidate = 60;
 
@@ -155,10 +157,10 @@ export default async function PlayerPage({
         <script
           key={schema["@type"]}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }}
+          dangerouslySetInnerHTML={{ __html: jsonLd(schema) }}
         />
       ))}
-      <PlayerStats data={data} playerId={found.playerId} />
+      <PlayerStats data={payloadForPlayer(data, found.playerId)} playerId={found.playerId} />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight, Gamepad2 } from "lucide-react";
 import DownloadButton from "@/components/download-button";
+import { Button } from "@/components/ui/button";
 import { HomeSectionHeading } from "@/components/home-section-heading";
 import { cn } from "@/lib/utils";
 
@@ -74,20 +75,23 @@ export function HomeBento() {
                 Xbox consoles.
               </p>
             </div>
-            <Link
-              href={XBOX_STORE_HREF}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group relative mt-6 flex w-full max-w-md items-center justify-center overflow-hidden rounded-xl bg-[var(--xbox-brand)] px-6 py-3 text-lg font-medium text-white transition-colors hover:bg-[var(--xbox-brand)]/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--xbox-brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              aria-label="Open Shadowrun on the Xbox store (opens in a new tab)"
+            {/* Same shape, hover and press as the launcher button beside it, in Xbox green. */}
+            <Button
+              asChild
+              variant="download"
+              size="lg"
+              className="mt-6 h-12 w-full max-w-md bg-[var(--xbox-brand)] px-8 text-base text-white focus-visible:ring-[var(--xbox-brand)]"
             >
-              <span className="relative z-10 flex items-center underline-offset-4 decoration-transparent transition-[text-decoration-color] group-hover:underline group-hover:decoration-white/80">
-                <Gamepad2 className="mr-2 h-5 w-5 shrink-0" />
+              <a
+                href={XBOX_STORE_HREF}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Buy on Xbox (opens in a new tab)"
+              >
+                <Gamepad2 aria-hidden="true" />
                 Buy on Xbox
-              </span>
-              <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[var(--xbox-brand)] to-[var(--xbox-brand)]/90 transition-transform duration-300 group-hover:scale-110" />
-              <div className="absolute inset-0 z-0 translate-x-[-100%] bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-500 group-hover:translate-x-[100%]" />
-            </Link>
+              </a>
+            </Button>
           </BentoCard>
         </div>
 

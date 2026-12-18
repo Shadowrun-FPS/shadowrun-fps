@@ -1,4 +1,4 @@
-import { MessageCircle, ChevronRight } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import { DISCORD_SERVER_HREF as DEFAULT_DISCORD_HREF } from "@/lib/community-links";
@@ -39,7 +39,6 @@ export function TroubleshootDiscordCta({
         >
           <MessageCircle className="h-4 w-4" aria-hidden />
           {buttonLabel}
-          <ChevronRight className="h-4 w-4 opacity-80" aria-hidden />
         </a>
       </Button>
     </div>

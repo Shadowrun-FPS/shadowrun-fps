@@ -11,6 +11,7 @@ import { RaceMark } from "@/components/leaderboard/race-mark";
 import { RacePortrait } from "@/components/leaderboard/race-portrait";
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
 import { StatCell } from "@/components/leaderboard/stat-cell";
+import { CareerStats } from "@/components/players/career-stats";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -22,14 +23,8 @@ import {
 import { LocalDateTime } from "@/components/local-date-time";
 import {
   didPlayerWin,
-  formatBonus,
-  formatElo,
-  formatKd,
-  formatPercent,
   formatPlayerMatchScore,
-  formatStatAverage,
   getPlayerMatches,
-  perStatsMatch,
 } from "@/lib/leaderboard-stats";
 import { compareHref, emptyCompareQuery } from "@/lib/compare/query";
 import { orderRaces, portraitTeam, raceBreakdowns, raceStandings } from "@/lib/player-race";
@@ -38,6 +33,7 @@ import {
   findLadderProfile,
   sheetHistoryMatches,
 } from "@/lib/player-sheet";
+import { ladderHoldingRoster } from "@/lib/roster-size";
 import { playerDirectory, playerStatsPath } from "@/lib/player-slug";
 import { rivalsOverviewHref } from "@/lib/rivals/links";
 import { cn } from "@/lib/utils";
@@ -58,6 +54,9 @@ interface PlayerSheetProps {
   matches: LeaderboardMatch[];
   /** Unfiltered team and 2v2 feeds. Recent games and the size strip use this. */
   history?: LeaderboardPayload | null;
+  /** Set while match history is still on its way, so nothing reads as "no games". */
+  historyStatus?: "ready" | "loading" | "error";
+  onRetryHistory?: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Public standings rank. Hidden for players kept off the leaderboard. */
@@ -85,6 +84,8 @@ export const PlayerSheet = memo(function PlayerSheet({
   players,
   matches,
   history = null,
+  historyStatus = "ready",
+  onRetryHistory,
   open,
   onOpenChange,
   showRank = true,
@@ -131,7 +132,10 @@ export const PlayerSheet = memo(function PlayerSheet({
 
   useEffect(() => {
     if (open && !wasOpen.current) {
-      const preferDuo = pageRoster === "2v2" || ladder === "2v2";
+      const preferDuo =
+        pageRoster === "2v2" ||
+        ladder === "2v2" ||
+        (history != null && pageRoster != null && ladderHoldingRoster(history, pageRoster) === "2v2");
       const next: RankedLadderId =
         preferDuo && ladderChoices.includes("2v2")
           ? "2v2"
@@ -143,7 +147,7 @@ export const PlayerSheet = memo(function PlayerSheet({
       setSelectedMatchId(null);
     }
     wasOpen.current = open;
-  }, [ladder, ladderChoices, open, pageRoster, player?.id]);
+  }, [history, ladder, ladderChoices, open, pageRoster, player?.id]);
 
   const careerLadder: RankedLadderId =
     pickedLadder && ladderChoices.includes(pickedLadder)
@@ -349,41 +353,14 @@ export const PlayerSheet = memo(function PlayerSheet({
                       <h3 className="text-sm font-medium">
                         {careerLadder === "2v2" ? "2v2 career" : "Team career"}
                       </h3>
-                      <div className="grid grid-cols-2 gap-2">
-                        <StatCell label="Current ELO" value={formatElo(career.elo)} />
-                        <StatCell label="Peak ELO" value={formatElo(career.peakElo ?? career.elo)} />
-                        <StatCell label="W/L Record" value={`${career.wins}–${career.losses}`} />
-                        <StatCell label="Win %" value={formatPercent(career.winRate)} />
-                        <StatCell label="K/D" value={formatKd(career.kd)} />
-                        <StatCell label="Accuracy" value={formatPercent(career.accuracy)} />
-                        <StatCell label="Avg kills" value={formatStatAverage(career.avgKills)} />
-                        <StatCell
-                          label="Peak kills"
-                          value={career.peakKills == null ? "—" : String(career.peakKills)}
-                        />
-                        <StatCell
-                          label="Avg bonus $/match"
-                          value={formatBonus(
-                            career.avgBonus ??
-                              perStatsMatch(career.totals.scoreboardBonus, career.statsMatches),
-                          )}
-                        />
-                        <StatCell label="Peak bonus $" value={formatBonus(career.peakBonus)} />
-                        <StatCell label="Avg bonus $/round" value={formatBonus(career.avgBonusPerRound)} />
-                        <StatCell label="FF $" value={formatBonus(career.totals.friendlyFireTotal)} />
-                        <StatCell label="Peak FF $" value={formatBonus(career.peakFriendlyFire)} />
-                        <StatCell
-                          label="Avg res"
-                          value={formatStatAverage(
-                            career.avgResurrects ??
-                              perStatsMatch(career.totals.resurrects, career.statsMatches),
-                          )}
-                        />
-                      </div>
+                      <CareerStats career={career} />
                     </section>
                   ) : null}
 
-                  <section className="mt-5 space-y-2" aria-busy={raceCounts === null}>
+                  <section
+                    className="mt-5 space-y-2"
+                    aria-busy={raceCounts === null || historyStatus === "loading"}
+                  >
                     <h3 className="text-sm font-medium">
                       {statsSlug ? (
                         <Link
@@ -397,16 +374,18 @@ export const PlayerSheet = memo(function PlayerSheet({
                       )}
                     </h3>
                     <p className="text-xs text-muted-foreground">
-                      {raceCounts
-                        ? "Team and 2v2 counted together."
-                        : "No race data for this player yet."}
+                      {historyStatus === "loading"
+                        ? "Loading match history…"
+                        : raceCounts
+                          ? "Team and 2v2 counted together."
+                          : "No race data for this player yet."}
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                       {raceOrder.map((race) => {
                         const team = player
                           ? portraitTeam(playerMatches, player.id, race, raceCounts)
                           : 0;
-                        if (!raceCounts) {
+                        if (!raceCounts || historyStatus === "loading") {
                           return <RaceSkeletonCell key={race} race={race} team={team} />;
                         }
                         return (
@@ -427,7 +406,20 @@ export const PlayerSheet = memo(function PlayerSheet({
 
                   <section className="mt-5 space-y-2">
                     <h3 className="text-sm font-medium">Recent Games</h3>
-                    {sizedMatches.length === 0 ? (
+                    {historyStatus === "loading" ? (
+                      <div className="space-y-2" role="status" aria-label="Loading recent games">
+                        {[0, 1, 2].map((row) => (
+                          <div key={row} className="h-[4.75rem] animate-pulse rounded-lg bg-muted/50" />
+                        ))}
+                      </div>
+                    ) : historyStatus === "error" ? (
+                      <div className="space-y-2 text-sm text-muted-foreground">
+                        <p>Recent games could not be loaded.</p>
+                        <Button type="button" variant="outline" size="sm" onClick={onRetryHistory}>
+                          Try again
+                        </Button>
+                      </div>
+                    ) : sizedMatches.length === 0 ? (
                       <p className="text-sm text-muted-foreground">
                         No recent ranked matches in this snapshot.
                       </p>

@@ -16,6 +16,7 @@ import {
 import { ogImages } from "@/lib/og-images";
 import { formatFaqAnswerText, getFaqsForTroubleshoot } from "@/lib/faqs";
 import { FAQsSection } from "./faqs-section";
+import { jsonLd } from "@/lib/json-ld";
 
 const PAGE_TITLE = "Troubleshooting";
 const PAGE_DESCRIPTION =
@@ -126,24 +127,24 @@ export default async function TroubleshootPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+        dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbSchema) }}
       />
       {faqSchema ? (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+          dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema) }}
         />
       ) : null}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(howToSchema) }}
+        dangerouslySetInnerHTML={{ __html: jsonLd(howToSchema) }}
       />
       <DocLayout>
         <article>
           <TroubleshootPageHero />
 
           <div className="space-y-10 pt-6 sm:space-y-12 sm:pt-8 md:space-y-14 md:pt-10">
-            <DocSection id="errors" eyebrow="Errors" title="Common errors">
+            <DocSection id="errors" title="Common errors">
               <div className="space-y-4 sm:space-y-5">
                 <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
                   Find solutions to common issues and error messages below.
@@ -155,7 +156,7 @@ export default async function TroubleshootPage() {
               </div>
             </DocSection>
 
-            <DocSection id="controller" eyebrow="Input" title="Controller setup">
+            <DocSection id="controller" title="Controller setup">
               <Card className="border-border/60 bg-card/40 shadow-sm">
                 <CardHeader className="px-4 sm:px-6">
                   <CardTitle className="text-lg sm:text-xl">
@@ -228,7 +229,6 @@ export default async function TroubleshootPage() {
 
             <DocSection
               id="getting-game"
-              eyebrow="Platforms"
               title="Getting the game"
             >
               <div className="grid gap-4 sm:grid-cols-2">
@@ -298,7 +298,6 @@ export default async function TroubleshootPage() {
 
             <DocSection
               id="connection"
-              eyebrow="Network"
               title="Connection issues"
             >
               <Card className="border-border/60 bg-card/40 shadow-sm">
@@ -373,7 +372,7 @@ export default async function TroubleshootPage() {
               </Card>
             </DocSection>
 
-            <DocSection eyebrow="Continue" title="What's next?">
+            <DocSection title="What's next?">
               <p className="text-sm text-muted-foreground sm:text-base">
                 If you still need the game, start with the launcher.
               </p>

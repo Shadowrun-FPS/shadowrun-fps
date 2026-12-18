@@ -27,48 +27,6 @@ export const SECURITY_CONFIG = {
     "https://www.shadowrunfps.com",
     process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   ],
-
-  // Content Security Policy
-  CSP: {
-    "default-src": ["'self'"],
-    "script-src": [
-      "'self'",
-      "'unsafe-eval'",
-      "'unsafe-inline'",
-      "https://va.vercel-scripts.com",
-      "https://vercel.live",
-    ],
-    "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-    "font-src": ["'self'", "https://fonts.gstatic.com"],
-    "img-src": ["'self'", "data:", "https:", "blob:"],
-    "media-src": [
-      "'self'",
-      "https://www.youtube.com",
-      "https://youtube.com",
-      "https://www.youtube-nocookie.com",
-    ],
-    "frame-src": [
-      "'self'",
-      "https://www.youtube.com",
-      "https://youtube.com",
-      "https://www.youtube-nocookie.com",
-      "https://player.twitch.tv",
-      "https://vercel.live",
-    ],
-    "connect-src": [
-      "'self'",
-      "https://discord.com",
-      "https://api.discord.com",
-      "https://playertracker-production.up.railway.app",
-      "https://vitals.vercel-insights.com",
-      "https://downloads.shadowrunfps.com",
-      "wss:",
-    ],
-    "object-src": ["'none'"],
-    "base-uri": ["'self'"],
-    "form-action": ["'self'"],
-    "frame-ancestors": ["'none'"],
-  },
 } as const;
 
 // Admin role IDs array for easier checking
@@ -133,11 +91,4 @@ export function canManageContent(
 
 export function hasModeratorRole(userRoles: string[] = []): boolean {
   return userRoles.some((role) => MODERATOR_ROLE_IDS.includes(role));
-}
-
-// Generate CSP header string
-export function generateCSPHeader(): string {
-  return Object.entries(SECURITY_CONFIG.CSP)
-    .map(([directive, sources]) => `${directive} ${sources.join(" ")}`)
-    .join("; ");
 }

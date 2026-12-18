@@ -1,20 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { RefreshCw } from "lucide-react";
 
 import { RankedLadderScope, useLadderId, useRosterLabel } from "@/components/leaderboard/ladder-switch";
 import { PlayerSheet } from "@/components/leaderboard/player-sheet";
 import { RosterSizeSwitch, useRosterSelection } from "@/components/matches/roster-size-switch";
 import { OpponentList } from "@/components/rivals/opponent-list";
 import { RivalCard, ViewerChip } from "@/components/rivals/rival-card";
+import { RivalryProgress } from "@/components/rivals/rivalry-progress";
 import { SeriesSummary } from "@/components/rivals/series-summary";
 import { useRivalsPreference } from "@/components/rivals/use-rivals-preference";
 import { PlayerNameSearch } from "@/components/leaderboard/player-name-search";
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
+import { QuickPickPlayers } from "@/components/leaderboard/quick-pick-players";
+import { ChevronDown } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
+import { Collapse } from "@/components/ui/collapse";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { LocalDateTime } from "@/components/local-date-time";
 import { MAX_VISIBLE_UPDATES, PLAYER_ID_PATTERN } from "@/lib/rivals/config";
 import {
@@ -24,24 +29,93 @@ import {
   DEFAULT_ROSTER_LABEL,
 } from "@/lib/roster-size";
 import { rivalsOverviewHref, rivalryHref } from "@/lib/rivals/links";
-import { playerName, rivalIndexFromPayload } from "@/lib/rivals/pairs";
+import { opponentIdFor, playerName, rivalIndexFromPayload } from "@/lib/rivals/pairs";
 import { opponentSummaries, selectFeatured } from "@/lib/rivals/rank";
 import { advanceSeen, captureSeen, updatesSinceLastSeen } from "@/lib/rivals/updates";
 import { cn } from "@/lib/utils";
 import type { LeaderboardPayload, RivalUpdate } from "@/types";
+import type { RivalIndex } from "@/types/rivals";
+
+const FIRST_ENCOUNTER_MARK = ":first_encounter:";
+
+/** Several "first recorded encounter" lines say nothing new each time, so they fold into one. */
+function FirstEncounterGroup({
+  items,
+  index,
+  viewerId,
+}: {
+  items: RivalUpdate[];
+  index: RivalIndex;
+  viewerId: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ladder = useLadderId();
+  const rosterLabel = useRosterLabel();
+  const listId = useId();
+  return (
+    <li className="rounded-lg border border-border/60 text-sm">
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open}
+        aria-controls={listId}
+        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
+      >
+        <span>
+          First recorded encounters with {items.length} opponents
+        </span>
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300 motion-reduce:transition-none",
+            open && "rotate-180",
+          )}
+          aria-hidden="true"
+        />
+      </button>
+      <Collapse open={open} id={listId}>
+        <ul className="space-y-1 border-t border-border/60 px-3 py-2">
+          {items.map((item) => {
+            const series = item.pairKey ? index.seriesByKey.get(item.pairKey) : undefined;
+            const name = series ? playerName(index, opponentIdFor(series, viewerId)) : "Unknown";
+            return (
+              <li key={item.id}>
+                {item.pairKey ? (
+                  <Link
+                    prefetch={false}
+                    href={rivalryHref(item.pairKey, viewerId, ladder, rosterLabel)}
+                    className="hover:underline"
+                  >
+                    {name}
+                  </Link>
+                ) : (
+                  name
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Collapse>
+    </li>
+  );
+}
 
 function UpdateList({
   firstVisit,
   items,
   viewerId,
+  index,
 }: {
   firstVisit: boolean;
   items: RivalUpdate[];
   viewerId: string;
+  index: RivalIndex;
 }) {
   const visible = items.slice(0, MAX_VISIBLE_UPDATES);
   const ladder = useLadderId();
   const rosterLabel = useRosterLabel();
+  const firstEncounters = visible.filter((item) => item.id.includes(FIRST_ENCOUNTER_MARK));
+  const grouped = firstEncounters.length >= 2;
+  const firstGroupedId = grouped ? firstEncounters[0]?.id : null;
   return (
     <section className="space-y-2" aria-live="polite">
       <h2 className="text-lg font-semibold tracking-tight">
@@ -56,17 +130,29 @@ function UpdateList({
         <p className="text-sm text-muted-foreground">Nothing new in the recorded meetings.</p>
       ) : (
         <ul className="space-y-2">
-          {visible.map((item) => (
-            <li key={item.id} className="rounded-lg border border-border/60 px-3 py-2 text-sm">
-              {item.pairKey ? (
-                <Link href={rivalryHref(item.pairKey, viewerId, ladder, rosterLabel)} className="hover:underline">
-                  {item.text}
-                </Link>
-              ) : (
-                item.text
-              )}
-            </li>
-          ))}
+          {visible.map((item) => {
+            if (grouped && item.id.includes(FIRST_ENCOUNTER_MARK)) {
+              return item.id === firstGroupedId ? (
+                <FirstEncounterGroup
+                  key="first-encounters"
+                  items={firstEncounters}
+                  index={index}
+                  viewerId={viewerId}
+                />
+              ) : null;
+            }
+            return (
+              <li key={item.id} className="rounded-lg border border-border/60 px-3 py-2 text-sm">
+                {item.pairKey ? (
+                  <Link prefetch={false} href={rivalryHref(item.pairKey, viewerId, ladder, rosterLabel)} className="hover:underline">
+                    {item.text}
+                  </Link>
+                ) : (
+                  item.text
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {items.length > visible.length ? (
@@ -178,25 +264,11 @@ export function RivalsBrowser({
         <div className="flex flex-col items-end gap-1">
           <div className="flex gap-2">
             <Button asChild variant="outline" size="sm">
-              <Link href={roster && roster !== DEFAULT_ROSTER_LABEL ? `/leaderboard?roster=${encodeURIComponent(roster)}` : "/leaderboard"}>
+              <Link prefetch={false} href={roster && roster !== DEFAULT_ROSTER_LABEL ? `/leaderboard?roster=${encodeURIComponent(roster)}` : "/leaderboard"}>
                 Leaderboard
               </Link>
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onRefresh}
-              disabled={isRefreshing}
-            >
-              <RefreshCw
-                aria-hidden="true"
-                size={12}
-                style={{ width: 12, height: 12 }}
-                className={cn(isRefreshing && "animate-spin motion-reduce:animate-none")}
-              />
-              Refresh
-            </Button>
+            <RefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} label="Refresh" />
           </div>
           <p className="text-xs text-muted-foreground">
             Updated <LocalDateTime iso={data.updatedAt} />
@@ -248,8 +320,17 @@ export function RivalsBrowser({
         </p>
       </section>
 
+      {!viewerId && hydrated ? (
+        <QuickPickPlayers
+          heading="Start with a top player"
+          players={scoped.ladders[ladder].players}
+          onPick={selectPlayer}
+        />
+      ) : null}
+
       {!viewerId || !featured ? null : (
         <>
+          {featured.main || featured.nemesis || featured.emerging ? (
           <div className="grid gap-3 lg:grid-cols-3">
             <RivalCard
               heading="Main Rival"
@@ -281,9 +362,22 @@ export function RivalsBrowser({
               onTogglePin={prefs.togglePin}
             />
           </div>
+          ) : (
+            <RivalryProgress
+              summaries={summaries}
+              index={index}
+              viewerId={viewerId}
+              notes={[featured.nemesisNote, featured.emergingNote]}
+            />
+          )}
 
           {updates ? (
-            <UpdateList firstVisit={updates.firstVisit} items={updates.items} viewerId={viewerId} />
+            <UpdateList
+              firstVisit={updates.firstVisit}
+              items={updates.items}
+              viewerId={viewerId}
+              index={index}
+            />
           ) : null}
 
           {pinned.length > 0 ? (
@@ -293,6 +387,7 @@ export function RivalsBrowser({
                 {pinned.map((summary) => (
                   <li key={summary.pairKey}>
                     <Link
+                      prefetch={false}
                       href={rivalryHref(summary.pairKey, viewerId, ladder, roster)}
                       className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2 text-sm hover:bg-muted/40"
                     >

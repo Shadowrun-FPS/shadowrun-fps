@@ -29,7 +29,9 @@ function BroadcastEmbedInner({
       : ""
   );
 
-  const onPosterError = useCallback(() => {
+  // Try the next smaller thumbnail. YouTube sizes that do not exist for a
+  // video fail to load, or come back as a tiny grey placeholder.
+  const nextPoster = useCallback(() => {
     if (!youtubeVideoId) return;
     setPosterSrc((prev) => {
       if (prev.includes("maxresdefault")) {
@@ -41,6 +43,13 @@ function BroadcastEmbedInner({
       return prev;
     });
   }, [youtubeVideoId]);
+
+  const onPosterLoad = useCallback(
+    (event: React.SyntheticEvent<HTMLImageElement>) => {
+      if (event.currentTarget.naturalWidth <= 120) nextPoster();
+    },
+    [nextPoster]
+  );
 
   if (active) {
     const src = withEmbedAutoplayOnActivation(embedUrl, type);
@@ -71,7 +80,8 @@ function BroadcastEmbedInner({
           loading="lazy"
           decoding="async"
           className="absolute inset-0 h-full w-full object-cover"
-          onError={onPosterError}
+          onError={nextPoster}
+          onLoad={onPosterLoad}
         />
       ) : null}
       {type === "twitch" ? (

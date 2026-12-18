@@ -11,19 +11,18 @@ import { RaceMark } from "@/components/leaderboard/race-mark";
 import { RacePortrait } from "@/components/leaderboard/race-portrait";
 import { RankTierMark } from "@/components/leaderboard/rank-tier-mark";
 import { StatCell } from "@/components/leaderboard/stat-cell";
+import { CareerStats } from "@/components/players/career-stats";
 import { Button } from "@/components/ui/button";
 import { LocalDateTime } from "@/components/local-date-time";
 import { compareHref, emptyCompareQuery } from "@/lib/compare/query";
 import {
   didPlayerWin,
   formatBonus,
-  formatElo,
   formatKd,
   formatPercent,
   formatPlayerMatchScore,
   formatStatAverage,
   getPlayerMatches,
-  perStatsMatch,
 } from "@/lib/leaderboard-stats";
 import { orderRaces, portraitTeam, raceBreakdowns, raceStandings } from "@/lib/player-race";
 import { combinedRaceCounts, findLadderProfile, sheetHistoryMatches } from "@/lib/player-sheet";
@@ -215,37 +214,7 @@ export const PlayerStats = memo(function PlayerStats({ data, playerId }: PlayerS
               <h2 className="text-sm font-medium">
                 {careerLadder === "2v2" ? "2v2 career" : "Team career"}
               </h2>
-              <div className="grid grid-cols-2 gap-2">
-                <StatCell label="Current ELO" value={formatElo(career.elo)} />
-                <StatCell label="Peak ELO" value={formatElo(career.peakElo ?? career.elo)} />
-                <StatCell label="W/L Record" value={`${career.wins}–${career.losses}`} />
-                <StatCell label="Win %" value={formatPercent(career.winRate)} />
-                <StatCell label="K/D" value={formatKd(career.kd)} />
-                <StatCell label="Accuracy" value={formatPercent(career.accuracy)} />
-                <StatCell label="Avg kills" value={formatStatAverage(career.avgKills)} />
-                <StatCell
-                  label="Peak kills"
-                  value={career.peakKills == null ? "—" : String(career.peakKills)}
-                />
-                <StatCell
-                  label="Avg bonus $/match"
-                  value={formatBonus(
-                    career.avgBonus ??
-                      perStatsMatch(career.totals.scoreboardBonus, career.statsMatches),
-                  )}
-                />
-                <StatCell label="Peak bonus $" value={formatBonus(career.peakBonus)} />
-                <StatCell label="Avg bonus $/round" value={formatBonus(career.avgBonusPerRound)} />
-                <StatCell label="FF $" value={formatBonus(career.totals.friendlyFireTotal)} />
-                <StatCell label="Peak FF $" value={formatBonus(career.peakFriendlyFire)} />
-                <StatCell
-                  label="Avg res"
-                  value={formatStatAverage(
-                    career.avgResurrects ??
-                      perStatsMatch(career.totals.resurrects, career.statsMatches),
-                  )}
-                />
-              </div>
+              <CareerStats career={career} />
             </section>
           ) : null}
 

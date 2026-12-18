@@ -1,3 +1,4 @@
+import { parseAvatarUrl } from "@/lib/avatar-url";
 import { projectSlimMatches } from "@/lib/ranked-history";
 import { emptyLadderBoard } from "@/lib/ranked-ladder";
 import { getRankedMatchesRaw, normalizeRankedMatches } from "@/lib/ranked-matches";
@@ -40,6 +41,8 @@ export function isUnlistedLeaderboardPlayer(playerId: string): boolean {
 }
 
 interface RankedSnapshotPlayer {
+  /** Export field name for the profile picture; change here if the upstream key differs. */
+  avatarUrl?: unknown;
   elo: unknown;
   id: unknown;
   losses: unknown;
@@ -170,10 +173,19 @@ function parseLadder(entries: unknown): RankedLadderBoard {
       tier: getRankTier(elo),
       raceMaps: parseRaceMaps(entry.raceMaps),
       mapsWithKnownRace: asNonNegativeInt(entry.mapsWithKnownRace),
+      // Left undefined while the export has no avatars at all (see below).
+      ...("avatarUrl" in entry ? { avatarUrl: parseAvatarUrl(entry.avatarUrl) } : {}),
     };
 
     if (EXCLUDED_PLAYER_IDS.has(id)) unlistedPlayers.push(player);
     else players.push(player);
+  }
+
+  // Once any player has an avatar, give everyone a defined value so every row
+  // uses the avatar layout (null draws the initials fallback) instead of mixing styles.
+  const everyone = [...players, ...unlistedPlayers];
+  if (everyone.some((player) => typeof player.avatarUrl === "string")) {
+    for (const player of everyone) player.avatarUrl ??= null;
   }
 
   players.sort((first, second) => first.rank - second.rank || first.name.localeCompare(second.name));

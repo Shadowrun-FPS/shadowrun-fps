@@ -12,7 +12,8 @@ import { safeLog, sanitizeString } from "@/lib/security";
 import { withApiSecurity } from "@/lib/api-wrapper";
 import clientPromise from "@/lib/mongodb";
 import { getLeaderboard } from "@/lib/leaderboard";
-import { rankedProfileHref } from "@/lib/player-slug";
+import { rankedPlayerMatch, rankedProfileHref } from "@/lib/player-slug";
+import type { RankedLadderId } from "@/types";
 import { sanitizeRivalsPreference } from "@/lib/rivals/preferences";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +51,8 @@ interface UserData {
   rivalsPreference: ReturnType<typeof sanitizeRivalsPreference>;
   /** Ranked stats page when this account matches one player who has played. */
   playerHref: string | null;
+  /** Ranked player this account matches, for deep links such as My Rivals. */
+  rankedPlayer: { id: string; ladder: RankedLadderId } | null;
 }
 
 async function getUserDataHandler(req: NextRequest) {
@@ -166,16 +169,19 @@ async function getUserDataHandler(req: NextRequest) {
   }));
 
   let playerHref: string | null = null;
+  let rankedPlayer: UserData["rankedPlayer"] = null;
   try {
     const leaderboard = await getLeaderboard();
     if (leaderboard) {
-      playerHref = rankedProfileHref(leaderboard, [
+      const names = [
         discordData.guildNickname,
         session.user.nickname,
         player?.discordNickname,
         session.user.name,
         player?.discordUsername,
-      ]);
+      ];
+      playerHref = rankedProfileHref(leaderboard, names);
+      rankedPlayer = rankedPlayerMatch(leaderboard, names);
     }
   } catch (error) {
     safeLog.error("Failed to match a ranked profile:", error);
@@ -196,6 +202,7 @@ async function getUserDataHandler(req: NextRequest) {
     player,
     rivalsPreference,
     playerHref,
+    rankedPlayer,
   };
 
   const response = NextResponse.json(userData);

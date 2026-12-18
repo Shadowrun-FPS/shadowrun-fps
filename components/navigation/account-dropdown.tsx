@@ -17,6 +17,7 @@ import { LogOut, Swords, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { UserPermissions, UserRoleInfo } from "@/lib/client-config";
 import { rivalsOverviewHref } from "@/lib/rivals/links";
+import type { RankedLadderId } from "@/types";
 import { deduplicatedFetch } from "@/lib/request-deduplication";
 import { safeLog } from "@/lib/security";
 
@@ -36,6 +37,7 @@ interface UserData {
     discordProfilePicture?: string;
   } | null;
   playerHref?: string | null;
+  rankedPlayer?: { id: string; ladder: RankedLadderId } | null;
 }
 
 export default function AccountDropdown() {
@@ -45,6 +47,7 @@ export default function AccountDropdown() {
   const [userRoleDisplay, setUserRoleDisplay] = useState<UserRoleInfo[]>([]);
   const [guildNickname, setGuildNickname] = useState<string | null>(null);
   const [playerHref, setPlayerHref] = useState<string | null>(null);
+  const [rankedPlayer, setRankedPlayer] = useState<UserData["rankedPlayer"]>(null);
   const [isLoading, setIsLoading] = useState(false);
   const fetchUserDataRef = useRef(false);
   const lastUserIdRef = useRef<string | null>(null);
@@ -59,6 +62,7 @@ export default function AccountDropdown() {
       fetchUserDataRef.current = false;
       lastUserIdRef.current = currentUserId;
       setPlayerHref(null);
+      setRankedPlayer(null);
     }
 
     if (fetchUserDataRef.current || !currentUserId) {
@@ -93,6 +97,7 @@ export default function AccountDropdown() {
               null
           );
           setPlayerHref(userData.playerHref ?? null);
+          setRankedPlayer(userData.rankedPlayer ?? null);
         } catch (error) {
           // If API fails, use fallback data from session
           const fallbackName =
@@ -126,7 +131,8 @@ export default function AccountDropdown() {
   // Display user account dropdown when authenticated
   return (
     <div className="flex gap-1.5 items-center">
-      <DropdownMenu>
+      {/* Non-modal: a header menu should not lock page scroll or hide the scrollbar. */}
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
@@ -138,7 +144,7 @@ export default function AccountDropdown() {
                 {session?.user?.name?.charAt(0) || "U"}
               </AvatarFallback>
             </Avatar>
-            <span className="hidden max-w-[140px] truncate text-sm font-medium text-foreground md:inline">
+            <span className="hidden max-w-[7.5rem] truncate text-sm font-medium text-foreground xl:inline">
               {guildNickname || session?.user?.nickname}
             </span>
           </Button>
@@ -176,7 +182,7 @@ export default function AccountDropdown() {
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-xl py-2.5">
-            <Link href={rivalsOverviewHref()}>
+            <Link href={rivalsOverviewHref(rankedPlayer?.id, rankedPlayer?.ladder)}>
               <Swords className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
               My Rivals
             </Link>
