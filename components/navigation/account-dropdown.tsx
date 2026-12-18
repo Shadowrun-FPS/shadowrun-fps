@@ -151,7 +151,8 @@ export default function AccountDropdown() {
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
-            className="group relative flex h-auto items-center gap-2.5 rounded-full border border-border/40 bg-muted/25 px-2 py-1 pr-2.5 transition-colors hover:bg-muted/45 hover:border-border/60"
+            // A circle around the avatar alone, and a pill once the name shows beside it.
+            className="group relative flex h-11 w-11 shrink-0 items-center gap-2.5 rounded-full border border-border/40 bg-muted/25 p-0 transition-colors hover:bg-muted/45 hover:border-border/60 xl:h-auto xl:w-auto xl:py-1 xl:pl-2 xl:pr-2.5"
           >
             <Avatar className="h-8 w-8 ring-2 ring-transparent transition-all group-hover:ring-primary/15">
               <AvatarImage src={session?.user?.image || ""} />
