@@ -7,20 +7,15 @@ import { EloChange } from "@/components/leaderboard/elo-change";
 import { LadderCards } from "@/components/leaderboard/ladder-cards";
 import { MatchResults } from "@/components/leaderboard/match-results";
 import { RaceMark } from "@/components/leaderboard/race-mark";
-import { RacePortrait } from "@/components/leaderboard/race-portrait";
 import { RankTierMark } from "@/components/leaderboard/rank-tier-mark";
-import { StatCell } from "@/components/leaderboard/stat-cell";
 import { CareerStats } from "@/components/players/career-stats";
 import { PlayerActionButtons } from "@/components/players/player-action-buttons";
+import { RacePicker } from "@/components/players/race-picker";
 import { Button } from "@/components/ui/button";
 import { LocalDateTime } from "@/components/local-date-time";
 import {
   didPlayerWin,
-  formatBonus,
-  formatKd,
-  formatPercent,
   formatPlayerMatchScore,
-  formatStatAverage,
   getPlayerMatches,
 } from "@/lib/leaderboard-stats";
 import { orderRaces, portraitTeam, raceBreakdowns, raceStandings } from "@/lib/player-race";
@@ -46,15 +41,6 @@ interface PlayerStatsProps {
   playerPaths: Readonly<Record<string, string>>;
 }
 
-function raceLabel(race: RankedRace, team: 0 | 1) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <RacePortrait race={race} team={team} size={22} />
-      {race}
-    </span>
-  );
-}
-
 export const PlayerStats = memo(function PlayerStats({
   data,
   playerId,
@@ -77,6 +63,7 @@ export const PlayerStats = memo(function PlayerStats({
   const [pickedLadder, setPickedLadder] = useState<RankedLadderId | null>(null);
   const [visibleCount, setVisibleCount] = useState(GAMES_PAGE_SIZE);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
+  const [selectedRace, setSelectedRace] = useState<RankedRace | null>(null);
 
   const careerLadder: RankedLadderId =
     pickedLadder && ladderChoices.includes(pickedLadder)
@@ -109,13 +96,6 @@ export const PlayerStats = memo(function PlayerStats({
     () => orderRaces(raceStandings(raceCounts, raceRows)),
     [raceCounts, raceRows],
   );
-  const breakdowns = useMemo(
-    () =>
-      [...raceRows].sort(
-        (left, right) => raceOrder.indexOf(left.race) - raceOrder.indexOf(right.race),
-      ),
-    [raceOrder, raceRows],
-  );
   const selectedMatch = useMemo(
     () =>
       selectedMatchId
@@ -136,6 +116,7 @@ export const PlayerStats = memo(function PlayerStats({
   useEffect(() => {
     setVisibleCount(GAMES_PAGE_SIZE);
     setSelectedMatchId(null);
+    setSelectedRace(null);
   }, [careerLadder, playerId]);
 
   useEffect(() => {
@@ -143,6 +124,10 @@ export const PlayerStats = memo(function PlayerStats({
     document.getElementById("player-stats")?.scrollIntoView({ block: "start" });
   }, [selectedMatchId]);
 
+  const pickRace = useCallback((race: RankedRace | null) => {
+    setSelectedRace(race);
+    setVisibleCount(GAMES_PAGE_SIZE);
+  }, []);
   const loadMore = useCallback(() => {
     setVisibleCount((current) => current + GAMES_PAGE_SIZE);
   }, []);
@@ -155,8 +140,17 @@ export const PlayerStats = memo(function PlayerStats({
 
   if (!player) return null;
 
-  const visibleMatches = sizedMatches.slice(0, visibleCount);
-  const remaining = sizedMatches.length - visibleCount;
+  const raceOptions = raceOrder.map((race) => ({
+    race,
+    team: portraitTeam(playerMatches, playerId, race, raceCounts),
+    maps: raceCounts ? (raceCounts[race] ?? 0) : null,
+    breakdown: raceRows.find((row) => row.race === race) ?? null,
+  }));
+  // One list: the ladder's games, or the picked race's games from both ladders.
+  const raceMatches = raceRows.find((row) => row.race === selectedRace)?.matches ?? null;
+  const listedMatches = raceMatches ?? sizedMatches;
+  const visibleMatches = listedMatches.slice(0, visibleCount);
+  const remaining = listedMatches.length - visibleCount;
   const display = career ?? player;
 
   return (
@@ -224,73 +218,25 @@ export const PlayerStats = memo(function PlayerStats({
           <section id="races" className="scroll-mt-24 space-y-2">
             <h2 className="text-sm font-medium">Races</h2>
             <p className="text-xs text-muted-foreground">
-              {raceCounts
-                ? "Both ladders counted together."
+              {raceRows.length > 0
+                ? "Both ladders counted together. Pick a race for its stats and games."
                 : "No race data for this player yet."}
             </p>
-            <div className="grid grid-cols-2 gap-2">
-              {raceOrder.map((race) => {
-                const count = raceCounts?.[race] ?? 0;
-                return (
-                  <StatCell
-                    key={race}
-                    label={raceLabel(race, portraitTeam(playerMatches, playerId, race, raceCounts))}
-                    value={raceCounts ? count.toLocaleString("en-US") : "—"}
-                  />
-                );
-              })}
-            </div>
+            <RacePicker options={raceOptions} selected={selectedRace} onSelect={pickRace} />
           </section>
 
-          {breakdowns.length > 0 ? (
-            <section className="space-y-4" aria-label="Race breakdown">
-              <h2 className="text-sm font-medium">Race breakdown</h2>
-              {breakdowns.map((breakdown) => (
-                <div key={breakdown.race} className="space-y-2">
-                  <h3 className="flex items-center gap-2 text-sm font-medium">
-                    <RacePortrait race={breakdown.race} team={breakdown.team} size={28} />
-                    {breakdown.race}
-                  </h3>
-                  <div className="grid grid-cols-2 gap-2">
-                    <StatCell label="Maps" value={breakdown.maps.toLocaleString("en-US")} />
-                    <StatCell label="W/L" value={`${breakdown.wins}–${breakdown.losses}`} />
-                    <StatCell label="Win %" value={formatPercent(breakdown.winRate)} />
-                    <StatCell label="K/D" value={formatKd(breakdown.kd)} />
-                    <StatCell label="Accuracy" value={formatPercent(breakdown.accuracy)} />
-                    <StatCell label="Avg kills" value={formatStatAverage(breakdown.avgKills)} />
-                    <StatCell
-                      label="Peak kills"
-                      value={breakdown.peakKills == null ? "—" : breakdown.peakKills.toLocaleString("en-US")}
-                    />
-                    <StatCell label="Avg bonus $/match" value={formatBonus(breakdown.avgBonus)} />
-                    <StatCell label="Peak bonus $" value={formatBonus(breakdown.peakBonus)} />
-                    <StatCell label="Avg bonus $/round" value={formatBonus(breakdown.avgBonusPerRound)} />
-                    <StatCell label="FF $" value={formatBonus(breakdown.friendlyFire)} />
-                    <StatCell label="Peak FF $" value={formatBonus(breakdown.peakFriendlyFire)} />
-                    <StatCell
-                      label="Resurrects"
-                      value={
-                        breakdown.resurrects == null
-                          ? "—"
-                          : breakdown.resurrects.toLocaleString("en-US")
-                      }
-                    />
-                    <StatCell label="Avg res" value={formatStatAverage(breakdown.avgResurrects)} />
-                  </div>
-                  <MatchList
-                    matches={breakdown.matches}
-                    playerId={player.id}
-                    showRoster
-                    onOpen={openMatch}
-                  />
-                </div>
-              ))}
-            </section>
-          ) : null}
-
           <section className="space-y-2">
-            <h2 className="text-sm font-medium">Recent games</h2>
-            {sizedMatches.length === 0 ? (
+            <div className="flex min-h-9 items-center justify-between gap-2">
+              <h2 className="text-sm font-medium" aria-live="polite">
+                {raceMatches ? `${selectedRace} games` : "Recent games"}
+              </h2>
+              {raceMatches ? (
+                <Button type="button" variant="ghost" size="sm" onClick={() => pickRace(null)}>
+                  Show all
+                </Button>
+              ) : null}
+            </div>
+            {listedMatches.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 No recent ranked matches in this snapshot.
               </p>
@@ -299,7 +245,7 @@ export const PlayerStats = memo(function PlayerStats({
                 <MatchList
                   matches={visibleMatches}
                   playerId={player.id}
-                  showRoster={careerLadder === "team"}
+                  showRoster={raceMatches !== null || careerLadder === "team"}
                   onOpen={openMatch}
                 />
                 {remaining > 0 ? (

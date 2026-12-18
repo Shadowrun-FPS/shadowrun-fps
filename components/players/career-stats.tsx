@@ -11,7 +11,7 @@ import {
 } from "@/lib/leaderboard-stats";
 import type { LeaderboardPlayer } from "@/types";
 
-function Headline({
+export function Headline({
   label,
   value,
   sub,
@@ -33,7 +33,7 @@ function Headline({
   );
 }
 
-function StatGroup({
+export function StatGroup({
   title,
   rows,
 }: {
