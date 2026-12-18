@@ -2,6 +2,7 @@
 
 import { memo, useState, type ReactNode } from "react";
 
+import { useHeldHeight } from "@/hooks/use-held-height";
 import { cn } from "@/lib/utils";
 import type { RankedMatchSeries } from "@/types";
 
@@ -44,6 +45,8 @@ export const SeriesGameTabs = memo(function SeriesGameTabs({
   // null until the user switches games, so the first render does not animate.
   const [direction, setDirection] = useState<"next" | "prev" | null>(null);
   const activeGame = series.games[activeGameIndex] ?? series.games[0];
+  // A game's banner and scoreboard are replaced together, so hold their height.
+  const { ref: tabsRef, hold: holdHeight } = useHeldHeight<HTMLDivElement>(activeGameIndex);
 
   if (!activeGame) return null;
 
@@ -75,7 +78,7 @@ export const SeriesGameTabs = memo(function SeriesGameTabs({
   }
 
   return (
-    <div className="space-y-3">
+    <div ref={tabsRef} className="space-y-3">
       <div
         role="tablist"
         aria-label="Games in this series"
@@ -91,6 +94,7 @@ export const SeriesGameTabs = memo(function SeriesGameTabs({
               aria-selected={isActive}
               onClick={() => {
                 if (gameIndex === activeGameIndex) return;
+                holdHeight();
                 setDirection(gameIndex > activeGameIndex ? "next" : "prev");
                 setActiveGameIndex(gameIndex);
               }}

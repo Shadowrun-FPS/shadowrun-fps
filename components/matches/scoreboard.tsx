@@ -4,6 +4,7 @@ import { memo, useCallback, useMemo, useRef, useState, type CSSProperties } from
 import localFont from "next/font/local";
 
 import { useFlipList } from "@/hooks/use-flip-list";
+import { useHeldHeight } from "@/hooks/use-held-height";
 import { RANKED_TEAM_LABELS } from "@/lib/leaderboard-stats";
 import { cn } from "@/lib/utils";
 import {
@@ -156,11 +157,15 @@ export const Scoreboard = memo(function Scoreboard({
     260,
   );
 
+  // The stat table is replaced on each view, so the frame holds its height meanwhile.
+  const { ref: stageRef, hold: holdHeight } = useHeldHeight<HTMLElement>(view.id);
+
   const showView = useCallback((index: number, dir?: "next" | "prev") => {
+    holdHeight();
     setDirection(dir ?? (index > viewIndex ? "next" : "prev"));
     setViewIndex(index);
     setSort(null);
-  }, [viewIndex]);
+  }, [holdHeight, viewIndex]);
 
   const stepView = useCallback(
     (delta: number) => {
@@ -206,6 +211,7 @@ export const Scoreboard = memo(function Scoreboard({
 
   return (
     <section
+      ref={stageRef}
       className={`scoreboard-stage ${scoreboardFont.variable}`}
       aria-label="In-game scoreboard"
       onTouchStart={onTouchStart}
