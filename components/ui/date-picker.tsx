@@ -49,7 +49,7 @@ export function DatePicker({
             variant="outline"
             aria-label={ariaLabel}
             className={cn(
-              "h-10 w-full justify-start rounded-md border-input bg-background px-3 text-left text-sm font-normal",
+              "h-10 w-full justify-start rounded-md !shadow-none border-input bg-background px-3 text-left text-sm font-normal",
               selected && "pr-9",
               !selected && "text-muted-foreground",
             )}

@@ -36,8 +36,8 @@ export function ResultPips({
           key={`${result}-${index}`}
           className={cn(
             "flex h-7 w-7 items-center justify-center rounded-md text-xs font-semibold tabular-nums",
-            result === "win" && "bg-primary/15 text-primary",
-            result === "loss" && "bg-destructive/15 text-destructive",
+            result === "win" && "text-primary",
+            result === "loss" && "text-destructive",
             result === "unresolved" && "bg-muted text-muted-foreground",
           )}
         >

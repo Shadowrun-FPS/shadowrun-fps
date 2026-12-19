@@ -37,12 +37,16 @@ import {
   DEFAULT_LEADERBOARD_FILTERS,
   DEFAULT_LEADERBOARD_SORT,
   RANK_TIER_LABELS,
+  MIN_RANKED_GAMES,
   RANK_TIER_ORDER,
   filterLeaderboardPlayers,
   getLeaderboardHighlights,
   leaderboardPlaces,
   namesMatch,
+  recentMatches,
+  recentRecords,
   sortLeaderboardPlayers,
+  withRecentRecords,
 } from "@/lib/leaderboard-stats";
 import { ladderBoard, ladderLabel } from "@/lib/ranked-ladder";
 import {
@@ -134,13 +138,23 @@ export function LeaderboardBrowser({
   const [sort, setSort] = useState<LeaderboardSort>(DEFAULT_LEADERBOARD_SORT);
   const [requestedPage, setRequestedPage] = useState(1);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
-  const [highlightScope, setHighlightScope] =
-    useState<LeaderboardHighlightScope>("season");
+  // The time range for both the highlight cards and the standings.
+  const [scope, setScope] = useState<LeaderboardHighlightScope>("season");
+  const isCareer = scope === "career";
+  // Before match history loads, the recent records come from the summary.
+  const listPlayers = useMemo(() => {
+    if (isCareer) return board.players;
+    const records =
+      summary && roster
+        ? new Map(Object.entries(summary.recent[roster] ?? {}))
+        : recentRecords(board.matches);
+    return withRecentRecords(board.players, records);
+  }, [board.matches, board.players, isCareer, roster, summary]);
   const listTopRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setRequestedPage(1);
-  }, [roster]);
+  }, [roster, scope]);
 
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("player");
@@ -154,11 +168,11 @@ export function LeaderboardBrowser({
 
   const highlights = useMemo(() => {
     const stored =
-      summary && roster && highlightScope === "season"
+      summary && roster && scope === "season"
         ? highlightsFromSummary(summary, roster, board.players)
         : null;
-    return stored ?? getLeaderboardHighlights(board.players, board.matches, highlightScope);
-  }, [board.players, board.matches, highlightScope, roster, summary]);
+    return stored ?? getLeaderboardHighlights(board.players, board.matches, scope);
+  }, [board.players, board.matches, scope, roster, summary]);
 
   // Player sheets and the race filter are the parts that read match history.
   useEffect(() => {
@@ -166,16 +180,25 @@ export function LeaderboardBrowser({
   }, [filters.race, onNeedHistory, selectedPlayerId, summary]);
   const awaitingHistory = summary !== null && deferredFilters.race !== "all";
 
+  // Race standings count maps as that race, so the minimum does not apply there.
+  const minGames =
+    sort.key === "winRate" && deferredFilters.race === "all"
+      ? Math.max(deferredFilters.minMatches, MIN_RANKED_GAMES)
+      : deferredFilters.minMatches;
   const filteredPlayers = useMemo(
-    () => filterLeaderboardPlayers(board.players, deferredFilters),
-    [board.players, deferredFilters],
+    () => filterLeaderboardPlayers(listPlayers, { ...deferredFilters, minMatches: minGames }),
+    [listPlayers, deferredFilters, minGames],
   );
   const raceStanding = useMemo(
     () =>
       deferredFilters.race === "all"
         ? null
-        : rankPlayersByRace(board.players, board.matches, deferredFilters.race),
-    [board.matches, board.players, deferredFilters.race],
+        : rankPlayersByRace(
+            listPlayers,
+            isCareer ? board.matches : recentMatches(board.matches),
+            deferredFilters.race,
+          ),
+    [board.matches, deferredFilters.race, isCareer, listPlayers],
   );
   const raceRanked = useMemo(() => {
     if (!raceStanding) return null;
@@ -191,10 +214,10 @@ export function LeaderboardBrowser({
       raceStanding
         ? racePlaces(raceStanding, sort.key)
         : leaderboardPlaces(
-            board.players.filter((player) => player.matches >= deferredFilters.minMatches),
+            listPlayers.filter((player) => player.matches >= minGames),
             sort.key,
           ),
-    [board.players, deferredFilters.minMatches, raceStanding, sort.key],
+    [listPlayers, minGames, raceStanding, sort.key],
   );
   const orderedPlayers = useMemo(
     () => (raceRanked ? [] : sortLeaderboardPlayers(filteredPlayers, sort)),
@@ -287,6 +310,22 @@ export function LeaderboardBrowser({
   const listRef = useFlipList<HTMLDivElement>(flipOrder);
 
   const visibleCount = visibleRaceRows?.length ?? visiblePlayers.length;
+
+  // Says which games are being counted. Career records cover the whole ladder,
+  // whatever the size tab. Recent and race figures count the tab's own games.
+  const careerSpan = `Career, ${ratedLadder === "2v2" ? "2v2 and 3v3" : "4v4 and larger"}`;
+  const tabGames =
+    isAllRoster(roster) ? "all sizes" : roster === "2v2" ? "2v2 and 3v3" : (roster ?? "4v4");
+  const recentSpan = `${tabGames === "all sizes" ? "All sizes" : tabGames} · last 30 days`;
+  const highlightSpan = isCareer ? careerSpan : recentSpan;
+  const tableSpan =
+    filters.race === "all"
+      ? sort.key === "winRate"
+        ? `${highlightSpan} · ${MIN_RANKED_GAMES}+ games`
+        : highlightSpan
+      : isCareer
+        ? `Career as ${filters.race}, ${tabGames}`
+        : `As ${filters.race}, ${recentSpan}`;
   const rangedLabel = awaitingHistory
     ? historyFailed
       ? "Match history unavailable"
@@ -320,8 +359,9 @@ export function LeaderboardBrowser({
 
       <LeaderboardPodium
         highlights={highlights}
-        scope={highlightScope}
-        onScopeChange={setHighlightScope}
+        scope={scope}
+        caption={highlightSpan}
+        onScopeChange={setScope}
         onSelectPlayer={selectPlayer}
         highlightedName={highlightedName}
       />
@@ -406,7 +446,10 @@ export function LeaderboardBrowser({
         ref={listTopRef}
         className="flex min-h-[2.25rem] flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
       >
-        <span aria-live="polite">{rangedLabel}</span>
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span aria-live="polite">{rangedLabel}</span>
+          <span className="text-xs">{tableSpan}</span>
+        </p>
         {/* Sorting only reorders, so on phones it sits with the list it changes. */}
         <div className="ml-auto flex items-center gap-2">
           {hasActiveFilters ? (
@@ -490,6 +533,7 @@ export function LeaderboardBrowser({
             places={places}
             raceRows={visibleRaceRows ?? undefined}
             race={deferredFilters.race === "all" ? undefined : deferredFilters.race}
+            isCareer={isCareer}
             sort={sort}
             onSort={handleSort}
             onSelectPlayer={selectPlayer}
@@ -498,9 +542,15 @@ export function LeaderboardBrowser({
         </div>
       ) : (
         <div className="rounded-xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">
-          {filters.race === "all"
-            ? "No players match those filters."
-            : `No players have a recorded ${filters.race} game in this view.`}
+          {!isCareer && listPlayers.length === 0
+            ? "No ranked games in the last 30 days. Switch to Career to see everyone."
+            : filters.race === "all"
+              ? sort.key === "winRate"
+                ? `No players with ${MIN_RANKED_GAMES} or more games match. Sort by Elo to see everyone.`
+                : isCareer
+                  ? "No players match those filters."
+                  : "No players match those filters in the last 30 days."
+              : `No players have a recorded ${filters.race} game in this view.`}
         </div>
       )}
 

@@ -110,7 +110,7 @@ export function PostArchiveView({
               onOpen={setOpenPost}
             />
           ) : null}
-          <div className="grid grid-cols-1 gap-6 sm:gap-5 md:grid-cols-2 md:gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 sm:gap-5 md:auto-rows-fr md:grid-cols-2 md:gap-6 lg:grid-cols-3">
             {gridPosts.map((post, index) => (
               <PostCard
                 key={post._id}

@@ -22,6 +22,8 @@ interface LeaderboardTableProps {
   places: ReadonlyMap<string, number>;
   raceRows?: RaceLeaderboardRow[];
   race?: RankedRace;
+  /** Whether the figures are career totals rather than a recent stretch. */
+  isCareer: boolean;
   sort: LeaderboardSort;
   onSort: (key: LeaderboardSortKey) => void;
   onSelectPlayer: (playerId: string) => void;
@@ -75,6 +77,7 @@ export const LeaderboardTable = memo(function LeaderboardTable({
   places,
   raceRows,
   race,
+  isCareer,
   sort,
   onSort,
   onSelectPlayer,
@@ -86,7 +89,14 @@ export const LeaderboardTable = memo(function LeaderboardTable({
     },
     [onSort],
   );
-  const columns = raceRows && race ? RACE_COLUMNS : CAREER_COLUMNS;
+  const columns =
+    raceRows && race
+      ? RACE_COLUMNS
+      : isCareer
+        ? CAREER_COLUMNS
+        : CAREER_COLUMNS.map((column) =>
+            column.key === "kd" ? { ...column, label: "K/D" } : column,
+          );
 
   return (
     // Without overflow-y-hidden, a pixel of vertical spill during a re-sort adds a

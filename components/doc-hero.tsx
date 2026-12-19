@@ -4,7 +4,6 @@ import { usePathname } from "next/navigation";
 
 import { PageTitle } from "@/components/page-title";
 import { HERO_BACKGROUND_SRC } from "@/lib/hero-assets";
-import { cn } from "@/lib/utils";
 import type { PageTitleLogoKey } from "@/types";
 
 const pageTitles: Record<
@@ -13,8 +12,6 @@ const pageTitles: Record<
     title: string;
     logo?: PageTitleLogoKey;
     description: string;
-    /** A shorter hero, for pages whose content should be on screen right away. */
-    compact?: boolean;
   }
 > = {
   "/download": {
@@ -26,7 +23,6 @@ const pageTitles: Record<
     title: "Events",
     logo: "events",
     description: "Community events, news, and announcements",
-    compact: true,
   },
   "/matches": {
     title: "Matches",
@@ -53,7 +49,6 @@ const pageTitles: Record<
     title: "Troubleshooting",
     logo: "troubleshooting",
     description: "Fixes for common errors, controllers, and networking.",
-    compact: true,
   },
 };
 
@@ -74,12 +69,7 @@ export function DocHero() {
     <div className="overflow-hidden relative">
       {/* Hero Image with improved styling */}
       <div
-        className={cn(
-          "relative bg-center bg-no-repeat bg-cover",
-          pageInfo.compact
-            ? "h-40 sm:h-52 lg:h-64"
-            : "h-52 min-[400px]:h-60 sm:h-80 md:h-96 lg:h-[32rem] xl:h-[36rem]",
-        )}
+        className="relative h-52 bg-cover bg-center bg-no-repeat min-[400px]:h-60 sm:h-80 md:h-96 lg:h-[32rem] xl:h-[36rem]"
         style={{ backgroundImage: `url('${HERO_BACKGROUND_SRC}')` }}
       >
         {/* Light scrim: keeps the background visible while text stays readable */}
@@ -91,21 +81,9 @@ export function DocHero() {
         </div>
 
         {/* Content: page wordmark centered in the hero, description pinned low */}
-        <div
-          className={cn(
-            "relative z-10 flex h-full flex-col justify-end px-4 pb-3 pt-2 sm:px-6 sm:pb-4 md:px-8",
-            !pageInfo.compact && "md:pb-8 lg:pb-12",
-          )}
-        >
+        <div className="relative z-10 flex h-full flex-col justify-end px-4 pb-3 pt-2 sm:px-6 sm:pb-4 md:px-8 md:pb-8 lg:pb-12">
           <div className="flex min-h-0 flex-1 items-center justify-center">
-            <PageTitle
-              logo={pageInfo.logo}
-              className={
-                pageInfo.compact ? "max-w-[min(60vw,16rem)] sm:max-w-xs lg:max-w-sm" : undefined
-              }
-            >
-              {pageInfo.title}
-            </PageTitle>
+            <PageTitle logo={pageInfo.logo}>{pageInfo.title}</PageTitle>
           </div>
           <p className="mx-auto max-w-2xl text-center text-sm leading-snug text-gray-100 drop-shadow-md md:text-base lg:text-lg">
             {pageInfo.description}

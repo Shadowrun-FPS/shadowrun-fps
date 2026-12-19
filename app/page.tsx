@@ -137,7 +137,7 @@ export default function Home() {
             aria-hidden
           />
           <div className="relative mx-auto max-w-7xl px-3 sm:px-4 md:px-6 lg:px-8">
-            <div className="rounded-3xl bg-card/5 pt-6 pb-2 backdrop-blur-sm sm:pt-8 sm:pb-3 md:pt-10 md:pb-4">
+            <div className="pt-6 pb-2 sm:pt-8 sm:pb-3 md:pt-10 md:pb-4">
               <HomeBento />
             </div>
           </div>

@@ -4,32 +4,34 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
+// Shadow, spring press and focus outline come from `.btn` in app/globals.css.
+// The `disabled:hover:` classes stop a disabled button changing colour under the pointer.
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium ring-offset-background transition-[color,background-color,border-color,box-shadow,opacity,transform,filter] duration-200 ease-out active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/90 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "btn inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] text-sm font-medium [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-sm shadow-black/10 dark:shadow-black/25 hover:bg-primary/88 active:bg-primary/80",
+          "btn-raised bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80 disabled:hover:bg-primary",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/88 active:bg-destructive/80",
+          "btn-raised bg-destructive text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80 disabled:hover:bg-destructive",
         outline:
-          "border border-border/80 bg-background/80 hover:bg-accent/80 hover:text-accent-foreground",
+          "btn-raised border border-border/80 bg-background/80 hover:bg-accent/80 hover:text-accent-foreground disabled:hover:bg-background/80 disabled:hover:text-inherit",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/70 active:bg-secondary/60",
+          "btn-raised bg-secondary text-secondary-foreground hover:bg-secondary/70 active:bg-secondary/60 disabled:hover:bg-secondary",
         ghost:
-          "hover:bg-accent/70 hover:text-accent-foreground active:bg-accent/50",
-        link: "text-primary underline-offset-4 hover:underline active:scale-100",
+          "hover:bg-accent/70 hover:text-accent-foreground active:bg-accent/50 disabled:hover:bg-transparent disabled:hover:text-inherit",
+        link: "text-primary underline-offset-4 hover:underline active:![scale:1]",
         // The one Download look: brightens and lifts a pixel, and the icon nudges down.
         // "Buy on Xbox" borrows it too, so the pair on the home page behaves alike.
         download:
-          "bg-primary text-primary-foreground shadow-sm shadow-black/10 hover:-translate-y-px hover:brightness-110 active:translate-y-0 active:brightness-100 motion-reduce:hover:translate-y-0 dark:shadow-black/25 [&_svg]:transition-transform [&_svg]:duration-200 [&:hover_svg]:translate-y-0.5 motion-reduce:[&_svg]:transition-none motion-reduce:[&:hover_svg]:translate-y-0",
+          "btn-raised bg-primary text-primary-foreground hover:-translate-y-px hover:brightness-110 active:translate-y-0 active:brightness-100 motion-reduce:hover:translate-y-0 [&_svg]:transition-transform [&_svg]:duration-200 [&:hover_svg]:translate-y-0.5 motion-reduce:[&_svg]:transition-none motion-reduce:[&:hover_svg]:translate-y-0",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-xl px-3",
-        lg: "h-11 rounded-xl px-8",
-        icon: "h-10 w-10 rounded-xl",
+        default: "h-11 px-4 py-2",
+        sm: "h-9 px-3",
+        lg: "h-11 px-8",
+        icon: "h-11 w-11",
       },
     },
     defaultVariants: {

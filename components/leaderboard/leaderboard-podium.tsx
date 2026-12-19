@@ -3,7 +3,7 @@
 import { memo, useEffect, useRef, useState, type UIEvent } from "react";
 
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
-import { namesMatch } from "@/lib/leaderboard-stats";
+import { MIN_RANKED_GAMES, namesMatch } from "@/lib/leaderboard-stats";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { cn } from "@/lib/utils";
 import type {
@@ -22,15 +22,18 @@ const SCOPE_OPTIONS: {
 interface LeaderboardPodiumProps {
   highlights: LeaderboardHighlight[];
   scope: LeaderboardHighlightScope;
+  /** Which games the cards count, such as "4v4 · last 30 days". */
+  caption: string;
   onScopeChange: (scope: LeaderboardHighlightScope) => void;
   onSelectPlayer: (playerId: string) => void;
   highlightedName?: string | null;
 }
 
-/** Highlight cards above the standings, with season/career scope toggle. */
+/** Highlight cards, with the time range switch that also drives the standings below. */
 export const LeaderboardPodium = memo(function LeaderboardPodium({
   highlights,
   scope,
+  caption,
   onScopeChange,
   onSelectPlayer,
   highlightedName,
@@ -65,12 +68,13 @@ export const LeaderboardPodium = memo(function LeaderboardPodium({
   return (
     <section className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          Highlights
+        <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
+          <span className="font-medium uppercase tracking-wider">Highlights</span>
+          <span>{caption}</span>
         </p>
         <div
           role="group"
-          aria-label="Highlight time range"
+          aria-label="Time range"
           className="inline-flex rounded-lg border border-border/70 bg-background/60 p-0.5"
         >
           {SCOPE_OPTIONS.map((option) => {
@@ -82,9 +86,9 @@ export const LeaderboardPodium = memo(function LeaderboardPodium({
                 onClick={() => onScopeChange(option.id)}
                 aria-pressed={isActive}
                 className={cn(
-                  "rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isActive
-                    ? "bg-primary/15 text-foreground"
+                    ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -98,8 +102,8 @@ export const LeaderboardPodium = memo(function LeaderboardPodium({
       {highlights.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
           {scope === "season"
-            ? "No last-30-day highlights yet."
-            : "No career highlights yet."}
+            ? `No one has played ${MIN_RANKED_GAMES} games here in the last 30 days.`
+            : `No one has played ${MIN_RANKED_GAMES} games here yet.`}
         </p>
       ) : (
         <ol

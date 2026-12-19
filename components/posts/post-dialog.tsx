@@ -636,7 +636,7 @@ export function PostDialog({ open, onOpenChange, initialData }: PostDialogProps)
                 setIsDiscardPromptOpen(false);
                 onOpenChange(false);
               }}
-              className="min-h-[44px] w-full bg-destructive text-destructive-foreground hover:bg-destructive/90 sm:min-h-0 sm:w-auto"
+              className="min-h-[44px] w-full bg-destructive text-destructive-foreground hover:bg-destructive/90 disabled:hover:bg-destructive sm:min-h-0 sm:w-auto"
             >
               Discard
             </AlertDialogAction>

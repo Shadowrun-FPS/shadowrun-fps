@@ -174,7 +174,7 @@ export function PostDatePicker({ id, value, onChange }: PostDatePickerProps) {
           type="button"
           variant="outline"
           className={cn(
-            "min-h-[44px] w-full justify-start border-2 text-left text-base font-normal touch-manipulation sm:min-h-[40px] sm:text-sm"
+            "min-h-[44px] w-full justify-start border-2 !shadow-none text-left text-base font-normal touch-manipulation sm:min-h-[40px] sm:text-sm"
           )}
         >
           <CalendarIcon className="mr-2 h-4 w-4 flex-shrink-0" />
