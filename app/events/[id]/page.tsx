@@ -13,7 +13,7 @@ import { jsonLd } from "@/lib/json-ld";
 import { ogImages } from "@/lib/og-images";
 import { isUpcomingPost } from "@/lib/post-date";
 import { normalizeImageUrl } from "@/lib/post-display";
-import { getPosts } from "@/lib/posts";
+import { readPosts } from "@/lib/posts";
 
 export const revalidate = 300;
 
@@ -25,7 +25,7 @@ export function generateStaticParams() {
 }
 
 async function loadPost(id: string) {
-  const posts = await getPosts();
+  const posts = await readPosts();
   return posts.find((post) => post._id === id && post.published !== false) ?? null;
 }
 

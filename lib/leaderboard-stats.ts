@@ -9,6 +9,7 @@ import type {
   LeaderboardSort,
   LeaderboardSortKey,
   RankedTeamId,
+  RecentRecord,
 } from "@/types";
 
 export const RANK_TIER_LABELS: Record<LeaderboardRankTier, string> = {
@@ -274,21 +275,17 @@ export function sortLeaderboardPlayers(
 }
 
 export const LEADERBOARD_SEASON_DAYS = 30;
-const MIN_GAMES_FOR_IMPROVED = 2;
 
-const SEASON_KD_FLOORS = [5, 3] as const;
-const SEASON_BONUS_FLOORS = [5, 3] as const;
-const SEASON_WIN_FLOORS = [8, 5] as const;
-const SEASON_RES_FLOORS = [3] as const;
-const CAREER_KD_FLOORS = [10] as const;
-const CAREER_BONUS_FLOORS = [10] as const;
-const CAREER_WIN_FLOORS = [15] as const;
-const CAREER_RES_FLOORS = [5] as const;
-const CAREER_PEAK_ELO_FLOORS = [3, 1] as const;
+/**
+ * Fewest games to count, so one lucky game cannot top a list. Every highlight
+ * card and the table's win % ranking use it, at every team size and time range.
+ */
+export const MIN_RANKED_GAMES = 5;
 
 interface SeasonForm {
   games: number;
   wins: number;
+  losses: number;
   firstElo: number;
   peakKills: number | null;
   peakBonus: number | null;
@@ -372,17 +369,12 @@ function pickWithMinSample(
   players: LeaderboardPlayer[],
   sample: (player: LeaderboardPlayer) => number,
   score: (player: LeaderboardPlayer) => number | null,
-  floors: readonly number[],
 ): LeaderboardPlayer | null {
-  for (const floor of floors) {
-    const pick = pickHighlightPlayer(
-      players,
-      (player) => (sample(player) >= floor ? score(player) : null),
-      "max",
-    );
-    if (pick) return pick;
-  }
-  return null;
+  return pickHighlightPlayer(
+    players,
+    (player) => (sample(player) >= MIN_RANKED_GAMES ? score(player) : null),
+    "max",
+  );
 }
 
 function highlightGames(count: number): string {
@@ -394,12 +386,12 @@ function combatRatio(kills: number, deaths: number): number | null {
   return kills / deaths;
 }
 
-function recentMatches(
+/** Matches that finished in the last 30 days. */
+export function recentMatches(
   matches: LeaderboardMatch[],
-  now: Date,
-  days: number,
+  now = new Date(),
 ): LeaderboardMatch[] {
-  const cutoff = now.getTime() - days * 24 * 60 * 60 * 1000;
+  const cutoff = now.getTime() - LEADERBOARD_SEASON_DAYS * 24 * 60 * 60 * 1000;
   return matches.filter((match) => {
     const finishedAt = Date.parse(match.finishedAt);
     return Number.isFinite(finishedAt) && finishedAt >= cutoff;
@@ -422,6 +414,7 @@ function seasonFormByPlayer(
         form.set(seat.id, {
           games: 1,
           wins: match.decisive && seat.team === match.winningTeam ? 1 : 0,
+          losses: match.decisive && seat.team !== match.winningTeam ? 1 : 0,
           firstElo: seat.eloBefore,
           peakKills: seat.mapPeakKills ?? seat.stats?.kills ?? null,
           peakBonus: seat.mapPeakBonus ?? seat.stats?.scoreboardBonus ?? null,
@@ -435,7 +428,10 @@ function seasonFormByPlayer(
       }
 
       current.games += 1;
-      if (match.decisive && seat.team === match.winningTeam) current.wins += 1;
+      if (match.decisive) {
+        if (seat.team === match.winningTeam) current.wins += 1;
+        else current.losses += 1;
+      }
       if (seat.stats) {
         current.statsGames += 1;
         current.kills += seat.stats.kills;
@@ -457,21 +453,60 @@ function seasonFormByPlayer(
   return form;
 }
 
+/** A player's table figures over the last 30 days, by player id. */
+export function recentRecords(
+  matches: LeaderboardMatch[],
+  now = new Date(),
+): Map<string, RecentRecord> {
+  const form = seasonFormByPlayer(recentMatches(matches, now));
+  return new Map(
+    [...form].map(([id, season]) => [
+      id,
+      {
+        wins: season.wins,
+        losses: season.losses,
+        matches: season.games,
+        statsMatches: season.statsGames,
+        winRate: season.wins / season.games,
+        kd: season.statsGames > 0 ? combatRatio(season.kills, season.deaths) : null,
+      },
+    ]),
+  );
+}
+
+/**
+ * The players with a record, showing it in place of their career figures and
+ * ranked among themselves. `players` must already be in rank order.
+ */
+export function withRecentRecords(
+  players: readonly LeaderboardPlayer[],
+  records: ReadonlyMap<string, RecentRecord>,
+): LeaderboardPlayer[] {
+  return players
+    .flatMap((player) => {
+      const record = records.get(player.id);
+      return record ? [{ ...player, ...record }] : [];
+    })
+    .map((player, index) => ({ ...player, rank: index + 1 }));
+}
+
 function getSeasonHighlights(
   players: LeaderboardPlayer[],
   matches: LeaderboardMatch[],
   now: Date,
 ): LeaderboardHighlight[] {
-  const windowMatches = recentMatches(matches, now, LEADERBOARD_SEASON_DAYS);
+  const windowMatches = recentMatches(matches, now);
   const form = seasonFormByPlayer(windowMatches);
-  const listed = players.filter((player) => form.has(player.id));
+  const listed = players.filter(
+    (player) => (form.get(player.id)?.games ?? 0) >= MIN_RANKED_GAMES,
+  );
   const highlights: LeaderboardHighlight[] = [];
 
   const mostImproved = pickHighlightPlayer(
     listed,
     (player) => {
       const season = form.get(player.id);
-      if (!season || season.games < MIN_GAMES_FOR_IMPROVED) return null;
+      if (!season) return null;
       return player.elo - season.firstElo;
     },
     "max",
@@ -524,7 +559,6 @@ function getSeasonHighlights(
       const season = form.get(player.id);
       return season ? combatRatio(season.kills, season.deaths) : null;
     },
-    SEASON_KD_FLOORS,
   );
   const avgBonus = pickWithMinSample(
     listed,
@@ -534,13 +568,11 @@ function getSeasonHighlights(
       if (!season || season.statsGames <= 0) return null;
       return season.bonusTotal / season.statsGames;
     },
-    SEASON_BONUS_FLOORS,
   );
   const mostRes = pickWithMinSample(
     listed,
     (player) => form.get(player.id)?.statsGames ?? 0,
     (player) => form.get(player.id)?.resurrects ?? null,
-    SEASON_RES_FLOORS,
   );
   const bestWinRate = pickWithMinSample(
     listed,
@@ -550,7 +582,6 @@ function getSeasonHighlights(
       if (!season || season.games <= 0) return null;
       return season.wins / season.games;
     },
-    SEASON_WIN_FLOORS,
   );
 
   const third = pickRotatingHighlight(
@@ -618,14 +649,13 @@ function getCareerHighlights(
   players: LeaderboardPlayer[],
   now: Date,
 ): LeaderboardHighlight[] {
-  const listed = players.filter((player) => player.matches >= 1);
+  const listed = players.filter((player) => player.matches >= MIN_RANKED_GAMES);
   const highlights: LeaderboardHighlight[] = [];
 
-  const peakElo = pickWithMinSample(
+  const peakElo = pickHighlightPlayer(
     listed,
-    (player) => player.matches,
     (player) => player.peakElo ?? player.elo,
-    CAREER_PEAK_ELO_FLOORS,
+    "max",
   );
   if (peakElo) {
     const peak = peakElo.peakElo ?? peakElo.elo;
@@ -666,25 +696,21 @@ function getCareerHighlights(
     listed,
     (player) => player.statsMatches,
     (player) => player.kd,
-    CAREER_KD_FLOORS,
   );
   const avgBonus = pickWithMinSample(
     listed,
     (player) => player.statsMatches,
     (player) => player.avgBonus,
-    CAREER_BONUS_FLOORS,
   );
   const mostRes = pickWithMinSample(
     listed,
     (player) => player.statsMatches,
     (player) => player.totals.resurrects,
-    CAREER_RES_FLOORS,
   );
   const bestWinRate = pickWithMinSample(
     listed,
     (player) => player.matches,
     (player) => player.winRate,
-    CAREER_WIN_FLOORS,
   );
 
   const third = pickRotatingHighlight(

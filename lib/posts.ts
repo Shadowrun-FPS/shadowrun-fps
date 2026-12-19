@@ -54,22 +54,25 @@ export function serializePost(doc: Document): Post {
   };
 }
 
-/** Every post in the order readers see (manual order first). */
+/**
+ * Every post in the order readers see (manual order first), straight from the
+ * database. For pages: Next already caches them, and a second cache in memory
+ * could hand a freshly revalidated page the old post.
+ */
+export async function readPosts(): Promise<Post[]> {
+  const client = await clientPromise;
+  const documents = await client
+    .db("ShadowrunWeb")
+    .collection("Posts")
+    .find({ deletedAt: { $exists: false } })
+    .sort({ order: 1, date: 1, datePublished: 1 })
+    .toArray();
+  return documents.map(serializePost);
+}
+
+/** The same list, held in memory for routes Next does not cache. */
 export async function getPosts(): Promise<Post[]> {
-  return cachedQuery(
-    POSTS_CACHE_KEY,
-    async () => {
-      const client = await clientPromise;
-      const documents = await client
-        .db("ShadowrunWeb")
-        .collection("Posts")
-        .find({ deletedAt: { $exists: false } })
-        .sort({ order: 1, date: 1, datePublished: 1 })
-        .toArray();
-      return documents.map(serializePost);
-    },
-    POSTS_CACHE_TTL_MS
-  );
+  return cachedQuery(POSTS_CACHE_KEY, readPosts, POSTS_CACHE_TTL_MS);
 }
 
 /** The stored note of who last changed a post, and how. */

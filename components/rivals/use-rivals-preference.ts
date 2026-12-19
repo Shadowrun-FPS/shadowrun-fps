@@ -112,6 +112,8 @@ export function useRivalsPreference(players: NamedPlayer[], urlPlayerId: string 
 
   useEffect(() => {
     const requested = knownPlayerId(urlPlayerId, players);
+    // Forgotten once the address drops it, so going back to that player works.
+    if (!requested) appliedUrlPlayer.current = null;
     if (!requested || appliedUrlPlayer.current === requested) return;
     appliedUrlPlayer.current = requested;
     setPreference((current) =>

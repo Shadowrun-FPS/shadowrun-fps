@@ -129,7 +129,7 @@ export default function RootLayout({
     >
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#020617" />
+        <meta name="theme-color" content="#141828" />
         {googleSiteVerification ? (
           <meta
             name="google-site-verification"

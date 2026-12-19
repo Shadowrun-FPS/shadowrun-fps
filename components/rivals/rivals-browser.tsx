@@ -15,7 +15,7 @@ import { useRivalsPreference } from "@/components/rivals/use-rivals-preference";
 import { PlayerNameSearch } from "@/components/leaderboard/player-name-search";
 import { PlayerIdentity } from "@/components/leaderboard/rank-tier-mark";
 import { QuickPickPlayers } from "@/components/leaderboard/quick-pick-players";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
@@ -251,6 +251,13 @@ export function RivalsBrowser({
     router.replace(rivalsOverviewHref(playerId, ladder, roster), { scroll: false });
   };
 
+  // The address drops the player too, or a reload would bring them straight back.
+  const clearPlayer = () => {
+    prefs.setSelectedPlayerId(null);
+    setQuery("");
+    router.replace(rivalsOverviewHref(null, ladder, roster), { scroll: false });
+  };
+
   const featuredPair = featured?.main?.pairKey ?? featured?.emerging?.pairKey ?? null;
   const pinned = summaries.filter((summary) =>
     prefs.preference.pinnedPairKeys.includes(summary.pairKey),
@@ -301,6 +308,17 @@ export function RivalsBrowser({
             >
               <PlayerIdentity name={viewer.name} tier={viewer.tier} />
             </button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={clearPlayer}
+              aria-label="Clear the selected player"
+              className="gap-1 max-md:min-h-[2.75rem]"
+            >
+              <X aria-hidden="true" />
+              Clear
+            </Button>
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">

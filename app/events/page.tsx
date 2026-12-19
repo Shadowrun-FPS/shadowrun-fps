@@ -1,7 +1,7 @@
 import { Metadata } from "next";
 import { DocLayout } from "@/components/layouts/doc-layout";
 import { ogImages } from "@/lib/og-images";
-import { getPosts } from "@/lib/posts";
+import { readPosts } from "@/lib/posts";
 import { safeLog } from "@/lib/security";
 import type { Post } from "@/types";
 import EventsClient from "./events-client";
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
 
 async function loadPosts(): Promise<Post[] | null> {
   try {
-    return await getPosts();
+    return await readPosts();
   } catch (error) {
     safeLog.error("Failed to load posts for /events:", error);
     return null;

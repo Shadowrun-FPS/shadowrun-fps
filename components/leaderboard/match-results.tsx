@@ -151,11 +151,11 @@ const MatchTeamPanel = memo(function MatchTeamPanel({
         <h4 className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-semibold">
           <span className="min-w-0">{RANKED_TEAM_LABELS[team]}</span>
           {won ? (
-            <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-primary">
+            <span className="rounded-md px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-primary">
               Won
             </span>
           ) : showPerspective && isFocusedTeam ? (
-            <span className="rounded-md bg-destructive/15 px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-destructive">
+            <span className="rounded-md px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-destructive">
               Lost
             </span>
           ) : null}

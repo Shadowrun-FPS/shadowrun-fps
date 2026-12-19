@@ -91,7 +91,7 @@ function PostCardComponent({
 
       <div
         className={cn(
-          "flex min-w-0 flex-grow flex-col space-y-2 pt-4 sm:pt-5",
+          "flex min-w-0 flex-grow flex-col gap-2 pt-4 sm:pt-5",
           isLead && "sm:basis-0 sm:pt-0"
         )}
       >
@@ -146,16 +146,20 @@ function PostCardComponent({
               Details<span className="sr-only"> about {title}</span>
             </Link>
           ) : null}
-          <span className="inline-flex shrink-0 items-center gap-1 font-medium text-primary">
-            {hasLink ? (
-              <>
-                Open link
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </>
-            ) : (
-              "Read more"
-            )}
-          </span>
+          {hasLink ? (
+            <a
+              href={post.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="relative z-10 inline-flex shrink-0 items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Open link
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sr-only"> for {title} (opens in new tab)</span>
+            </a>
+          ) : (
+            <span className="shrink-0 font-medium text-primary">Read more</span>
+          )}
         </div>
       </div>
     </article>
