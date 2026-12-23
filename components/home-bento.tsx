@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { ChevronRight, Gamepad2 } from "lucide-react";
+import { DiscordLink } from "@/components/discord-link";
 import DownloadButton from "@/components/download-button";
 import { Button } from "@/components/ui/button";
 import { HomeSectionHeading } from "@/components/home-section-heading";
@@ -96,7 +96,7 @@ export function HomeBento() {
           <p className="mt-2 text-sm text-muted-foreground sm:text-base">
             The main hub for finding matches and support.
           </p>
-          <Link
+          <DiscordLink
             href={DISCORD_HREF}
             className="group mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--discord-brand)]/14 px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-[var(--discord-brand)]/22 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--discord-brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
@@ -104,7 +104,7 @@ export function HomeBento() {
               Join the server
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-          </Link>
+          </DiscordLink>
         </div>
       </div>
     </div>
