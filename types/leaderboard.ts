@@ -28,6 +28,12 @@ export type LeaderboardRankTier =
   | "silver"
   | "bronze";
 
+/** The figures the standings table shows for a limited time range. */
+export type RecentRecord = Pick<
+  LeaderboardPlayer,
+  "wins" | "losses" | "matches" | "statsMatches" | "winRate" | "kd"
+>;
+
 export interface LeaderboardPlayer {
   id: string;
   name: string;

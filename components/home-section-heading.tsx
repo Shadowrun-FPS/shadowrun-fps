@@ -20,10 +20,6 @@ export function HomeSectionHeading({
     <div id={id} className={cn("mb-8 text-center sm:mb-10", className)}>
       <Tag className="font-display relative inline-block text-2xl font-bold tracking-tight text-foreground sm:text-3xl md:text-4xl">
         {children}
-        <span
-          className="absolute -bottom-1 left-0 right-0 h-px bg-primary/35"
-          aria-hidden
-        />
       </Tag>
     </div>
   );

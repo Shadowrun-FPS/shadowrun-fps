@@ -81,6 +81,8 @@ Cleaned up: dot separators between words (use a word, a comma or spacing), the h
 
 ## 5. Buttons
 
-Every Download button uses `DownloadButton` in `components/download-button.tsx`, which sets the `download` variant in `components/ui/button.tsx`: `rounded-xl`, brightens and lifts 1px on hover, and the icon nudges down 2px. Callers choose only the size (`sm` in the nav, `lg` in the hero, bento card, mobile menu and download page) and width. Do not add a one-off Download style, and keep other buttons on the standard `Button` variants. The one exception is "Buy on Xbox" on the home page: it sits beside the launcher button, so it uses the same variant in Xbox green.
+All buttons come from `Button` in `components/ui/button.tsx`. The `.btn` classes in `app/globals.css` give them the shadow, the springy press and the focus outline. Primary buttons use the `primary` theme colour, with a 10px radius and a 44px default height. A link that acts as a button uses `Button asChild`.
+
+Every Download button uses `DownloadButton` in `components/download-button.tsx`, which sets the `download` variant in `components/ui/button.tsx`: the primary button face that brightens and lifts 1px on hover, and the icon nudges down 2px. Callers choose only the size (`sm` in the nav, `lg` in the hero, bento card, mobile menu and download page) and width. Do not add a one-off Download style, and keep other buttons on the standard `Button` variants. The one exception is "Buy on Xbox" on the home page: it sits beside the launcher button, so it uses the same variant in Xbox green.
 
 Tailwind 3.3 note: write a child-icon hover as `[&:hover_svg]:...` (the button is hovered), not `hover:[&_svg]:...` (which hovers the icon itself).

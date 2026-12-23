@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
 import { CommandText } from "@/components/docs/command-text";
 import {
   AccordionContent,
@@ -119,16 +120,21 @@ export function FaqRow({
                     </ul>
                   ) : null}
                   {isWebAddress(faq.href) ? (
-                    <a
-                      href={faq.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${faq.link || "Download fix"} (opens in new window)`}
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-primary/20 px-3 py-2 text-sm font-medium text-primary transition-colors duration-200 hover:border-primary/40 hover:bg-primary/10 hover:text-primary/90"
+                    <Button
+                      asChild
+                      variant="outline"
+                      className="border-primary/20 text-primary hover:border-primary/40 hover:bg-primary/10 hover:text-primary/90"
                     >
-                      {faq.link || "Download fix"}
-                      <ExternalLink className="h-4 w-4 shrink-0" aria-hidden />
-                    </a>
+                      <a
+                        href={faq.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${faq.link || "Download fix"} (opens in new window)`}
+                      >
+                        {faq.link || "Download fix"}
+                        <ExternalLink aria-hidden />
+                      </a>
+                    </Button>
                   ) : null}
                   <div>
                     <CopyLinkButton

@@ -508,8 +508,8 @@ export const PlayerSheet = memo(function PlayerSheet({
                                     <span
                                       className={cn(
                                         "rounded-md px-1.5 py-0.5 text-xs font-semibold",
-                                        won === true && "bg-primary/15 text-primary",
-                                        won === false && "bg-destructive/15 text-destructive",
+                                        won === true && "text-primary",
+                                        won === false && "text-destructive",
                                         won === null && "bg-muted text-muted-foreground",
                                       )}
                                     >
@@ -540,7 +540,7 @@ export const PlayerSheet = memo(function PlayerSheet({
                           <Button
                             type="button"
                             variant="outline"
-                            className="w-full"
+                            className="w-full border-primary/40 bg-primary/20 text-primary hover:bg-primary/30 hover:text-primary"
                             onClick={loadMore}
                           >
                             Load More

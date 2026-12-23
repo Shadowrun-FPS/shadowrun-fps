@@ -21,7 +21,7 @@ function BentoCard({
   return (
     <div
       className={cn(
-        "relative flex h-full flex-col overflow-hidden rounded-2xl bg-card/20 p-6 backdrop-blur-sm transition-all duration-300 hover:bg-card/28 sm:p-8",
+        "relative flex h-full flex-col p-6 sm:p-8",
         className
       )}
     >
@@ -53,9 +53,7 @@ export function HomeBento() {
             </div>
           </BentoCard>
 
-          <BentoCard
-            className="justify-between bg-gradient-to-b from-[var(--xbox-brand)]/8 to-card/22"
-          >
+          <BentoCard className="justify-between">
             <div>
               <h3 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                 Get it on the Xbox Store
@@ -74,7 +72,7 @@ export function HomeBento() {
               asChild
               variant="download"
               size="lg"
-              className="mt-6 h-12 w-full max-w-md bg-[var(--xbox-brand)] px-8 text-base text-white focus-visible:ring-[var(--xbox-brand)]"
+              className="mt-6 h-12 w-full max-w-md bg-[var(--xbox-brand)] px-8 text-base text-white"
             >
               <a
                 href={XBOX_STORE_HREF}
@@ -89,22 +87,27 @@ export function HomeBento() {
           </BentoCard>
         </div>
 
-        <div className="mx-auto flex max-w-lg flex-col items-center rounded-2xl bg-gradient-to-b from-[var(--discord-brand)]/6 to-card/20 px-6 py-8 text-center backdrop-blur-sm sm:px-8">
+        <div className="mx-auto flex max-w-lg flex-col items-center px-6 py-8 text-center sm:px-8">
           <h3 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Discord
           </h3>
           <p className="mt-2 text-sm text-muted-foreground sm:text-base">
             The main hub for finding matches and support.
           </p>
-          <DiscordLink
-            href={DISCORD_HREF}
-            className="group mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--discord-brand)]/14 px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-[var(--discord-brand)]/22 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--discord-brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          <Button
+            asChild
+            variant="ghost"
+            size="lg"
+            className="group mt-6 h-12 px-8 text-base text-foreground"
           >
-            <span className="underline-offset-4 decoration-transparent transition-[text-decoration-color] group-hover:underline group-hover:decoration-foreground/70">
+            <Link href={DISCORD_HREF}>
               Join the server
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-          </DiscordLink>
+              <ChevronRight
+                className="transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </Link>
+          </Button>
         </div>
       </div>
     </div>

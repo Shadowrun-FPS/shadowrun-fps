@@ -1,4 +1,4 @@
-import { getLeaderboardHighlights } from "@/lib/leaderboard-stats";
+import { getLeaderboardHighlights, recentRecords } from "@/lib/leaderboard-stats";
 import {
   isAllRoster,
   ladderForRoster,
@@ -13,12 +13,13 @@ import type {
   LeaderboardPlayer,
   RankedLadderBoard,
   RankedLadderId,
+  RecentRecord,
 } from "@/types";
 
 /**
  * What /leaderboard's first view works out from match history, computed on the
  * server so the page can leave the history out. It covers the team sizes and
- * the "last 30 days" cards; the race filter and player sheets load history.
+ * the "last 30 days" cards and table; the race filter and player sheets load history.
  */
 export interface LeaderboardSummary {
   rosterLabels: string[];
@@ -27,6 +28,8 @@ export interface LeaderboardSummary {
   /** Sizes other than 2v2 whose matches are rated on the 2v2 ladder. */
   duoRated: string[];
   highlights: Record<string, Array<Omit<LeaderboardHighlight, "player"> & { playerId: string }>>;
+  /** Each size's last-30-day records, by player id. */
+  recent: Record<string, Record<string, RecentRecord>>;
 }
 
 export function summarizeLeaderboard(
@@ -38,6 +41,7 @@ export function summarizeLeaderboard(
     seated: {},
     duoRated: [],
     highlights: {},
+    recent: {},
   };
 
   for (const roster of summary.rosterLabels) {
@@ -56,6 +60,7 @@ export function summarizeLeaderboard(
       "season",
       now,
     ).map(({ player, ...highlight }) => ({ ...highlight, playerId: player.id }));
+    summary.recent[roster] = Object.fromEntries(recentRecords(board.matches, now));
   }
 
   return summary;

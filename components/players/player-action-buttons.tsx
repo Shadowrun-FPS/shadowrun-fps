@@ -8,6 +8,9 @@ import { cn } from "@/lib/utils";
 import type { RankedLadderId } from "@/types";
 
 // Only the icon moves, so Download stays the one button that lifts.
+// The same blue tint as Load More, so the sheet has one accent.
+const SHORTCUT_COLOR =
+  "border-primary/40 bg-primary/20 text-primary hover:bg-primary/30 hover:text-primary";
 const ICON_MOTION =
   "h-11 sm:h-9 [&_svg]:transition-transform [&_svg]:duration-200 motion-reduce:[&_svg]:transition-none";
 const FLAME_MOTION =
@@ -36,7 +39,7 @@ export function PlayerActionButtons({
       className={cn("grid gap-2", showRivals && showCompare ? "grid-cols-2" : "grid-cols-1")}
     >
       {showRivals ? (
-        <Button asChild variant="outline" size="sm" className={cn(ICON_MOTION, FLAME_MOTION)}>
+        <Button asChild variant="outline" size="sm" className={cn(ICON_MOTION, FLAME_MOTION, SHORTCUT_COLOR)}>
           <Link href={rivalsOverviewHref(playerId, ladder)}>
             <Flame size={16} aria-hidden="true" />
             Rivals
@@ -44,7 +47,7 @@ export function PlayerActionButtons({
         </Button>
       ) : null}
       {showCompare ? (
-        <Button asChild variant="outline" size="sm" className={cn(ICON_MOTION, COMPARE_MOTION)}>
+        <Button asChild variant="outline" size="sm" className={cn(ICON_MOTION, COMPARE_MOTION, SHORTCUT_COLOR)}>
           <Link href={compareHref({ ...emptyCompareQuery(), playerIds: [playerId] }, ladder)}>
             <GitCompare size={16} aria-hidden="true" />
             Compare

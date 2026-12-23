@@ -44,7 +44,7 @@ export function HomeAboutSection() {
         </span>
       </p>
 
-      <div className="relative overflow-hidden rounded-2xl bg-card/5 p-6 backdrop-blur-sm sm:p-8 md:p-10">
+      <div className="relative p-6 sm:p-8 md:p-10">
         <div className="grid gap-8 md:grid-cols-3 md:gap-6">
           {TIMELINE.map((item) => (
             <div key={item.title} className="relative text-center">

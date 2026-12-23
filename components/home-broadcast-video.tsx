@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { BroadcastEmbed } from "@/components/broadcast-embed";
 import {
   buildFeaturedEmbedUrl,
@@ -41,15 +42,12 @@ export function HomeBroadcastVideo({
             {isYouTube ? "YouTube" : "Twitch"}
           </p>
         </div>
-        <Link
-          href={watchMoreHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex shrink-0 items-center justify-center rounded-lg bg-white/[0.06] px-4 py-2 text-sm font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.97] motion-reduce:active:scale-100"
-        >
-          Watch more
-          <span className="sr-only"> (opens in a new tab)</span>
-        </Link>
+        <Button asChild variant="secondary" className="shrink-0 bg-white/[0.06] text-foreground hover:bg-white/10 active:bg-white/10">
+          <Link href={watchMoreHref} target="_blank" rel="noopener noreferrer">
+            Watch more
+            <span className="sr-only"> (opens in a new tab)</span>
+          </Link>
+        </Button>
       </div>
 
       <div className="relative bg-black">
