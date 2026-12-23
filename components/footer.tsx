@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { Youtube, Twitch, Instagram, Facebook } from "lucide-react";
 import { signIn, useSession } from "next-auth/react";
+import { DiscordLink } from "@/components/discord-link";
 import { getSocialUrls } from "@/lib/env";
+import { getDiscordAppHref } from "@/lib/community-links";
 import { useMemo } from "react";
 import {
   Tooltip,
@@ -15,6 +17,7 @@ import {
 interface SocialLinkConfig {
   platform: string;
   url: string;
+  appUrl?: string;
   icon: JSX.Element;
   label: string;
   /** Short platform name for tooltip (e.g. "Discord", "YouTube") */
@@ -93,13 +96,22 @@ function buildSocialLinks(
   const links: SocialLinkConfig[] = [];
 
   if (urls.discordApp || urls.discord) {
-    links.push({
-      platform: "discord",
-      url: urls.discordApp ?? urls.discord!,
-      icon: <DiscordIcon />,
-      label: urls.discordApp ? "Open Discord (app)" : "Join our Discord",
-      tooltip: "Discord",
-    });
+    const discordWebUrl =
+      urls.discord ??
+      (urls.discordApp?.startsWith("http") ? urls.discordApp : undefined);
+    if (discordWebUrl) {
+      links.push({
+        platform: "discord",
+        url: discordWebUrl,
+        appUrl:
+          (urls.discordApp?.startsWith("discord://")
+            ? urls.discordApp
+            : undefined) ?? getDiscordAppHref(discordWebUrl),
+        icon: <DiscordIcon />,
+        label: "Join our Discord",
+        tooltip: "Discord",
+      });
+    }
   }
   if (urls.tiktok) {
     links.push({
@@ -212,16 +224,30 @@ export function Footer() {
                     {socialLinks.map((link) => (
                       <Tooltip key={link.platform}>
                         <TooltipTrigger asChild>
-                          <Link
-                            href={link.url}
-                            className="text-gray-400 transition-all hover:text-white hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={link.label}
-                            role="listitem"
-                          >
-                            {link.icon}
-                          </Link>
+                          {link.platform === "discord" ? (
+                            <DiscordLink
+                              href={link.url}
+                              appHref={link.appUrl}
+                              className="text-gray-400 transition-all hover:text-white hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={link.label}
+                              role="listitem"
+                            >
+                              {link.icon}
+                            </DiscordLink>
+                          ) : (
+                            <Link
+                              href={link.url}
+                              className="text-gray-400 transition-all hover:text-white hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={link.label}
+                              role="listitem"
+                            >
+                              {link.icon}
+                            </Link>
+                          )}
                         </TooltipTrigger>
                         <TooltipContent
                           side="top"

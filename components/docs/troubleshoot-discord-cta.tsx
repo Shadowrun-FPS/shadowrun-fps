@@ -1,4 +1,5 @@
 import { MessageCircle } from "lucide-react";
+import { DiscordLink } from "@/components/discord-link";
 import { Button } from "@/components/ui/button";
 
 import { DISCORD_SERVER_HREF as DEFAULT_DISCORD_HREF } from "@/lib/community-links";
@@ -7,7 +8,7 @@ interface TroubleshootDiscordCtaProps {
   title: string;
   description: string;
   buttonLabel?: string;
-  /** Override link target (e.g. web URL to a channel or thread). Defaults to the Discord app server shortcut. */
+  /** Override link target (e.g. web URL to a channel or thread). Defaults to the Discord server invite. */
   href?: string;
 }
 
@@ -28,7 +29,7 @@ export function TroubleshootDiscordCta({
         {description}
       </p>
       <Button asChild className="mt-4 gap-2">
-        <a
+        <DiscordLink
           href={href}
           {...(openInNewTab
             ? {
@@ -39,7 +40,7 @@ export function TroubleshootDiscordCta({
         >
           <MessageCircle className="h-4 w-4" aria-hidden />
           {buttonLabel}
-        </a>
+        </DiscordLink>
       </Button>
     </div>
   );

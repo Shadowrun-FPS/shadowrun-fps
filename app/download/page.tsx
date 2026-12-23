@@ -1,5 +1,6 @@
 import { Download } from "lucide-react";
 
+import { DiscordLink } from "@/components/discord-link";
 import { Button } from "@/components/ui/button";
 import { DownloadButton } from "@/components/download-button";
 import {
@@ -57,14 +58,14 @@ export default function DownloadPage() {
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
           Release notes are posted in the{" "}
-          <a
+          <DiscordLink
             href={CHANGELOG_CHANNEL_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
             Discord changelog channel
-          </a>
+          </DiscordLink>
           .
         </p>
 

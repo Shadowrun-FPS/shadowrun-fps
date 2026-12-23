@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { DiscordLink } from "@/components/discord-link";
 import { PageTitle } from "@/components/page-title";
 import { DISCORD_SERVER_HREF } from "@/lib/community-links";
 import type { PageTitleLogoKey } from "@/types";
@@ -61,9 +62,12 @@ export function LegalContactSection({ subject }: { subject: string }) {
       <p>
         If you have questions about {subject}, contact the moderators through
         our{" "}
-        <a href={DISCORD_SERVER_HREF} className="text-primary hover:underline">
+        <DiscordLink
+          href={DISCORD_SERVER_HREF}
+          className="text-primary hover:underline"
+        >
           Discord server
-        </a>
+        </DiscordLink>
         .
       </p>
     </LegalSection>

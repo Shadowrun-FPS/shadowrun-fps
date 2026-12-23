@@ -6,7 +6,7 @@ declare namespace NodeJS {
   interface ProcessEnv {
     /** Web URL for Discord (e.g. invite link). */
     NEXT_PUBLIC_SOCIAL_DISCORD?: string;
-    /** Optional deep link to open Discord in app (e.g. discord://...). When set, Discord icon uses this. */
+    /** Optional deep link to open Discord in the app (e.g. discord://...). Used as the first attempt for Discord UI links. */
     NEXT_PUBLIC_SOCIAL_DISCORD_APP?: string;
     NEXT_PUBLIC_SOCIAL_TIKTOK?: string;
     NEXT_PUBLIC_SOCIAL_YOUTUBE?: string;
